@@ -1,8 +1,10 @@
 # Codex-BOT 设计规格
 
 **日期：** 2026-10-29  
-**状态：** 等待用户审阅；审阅通过后再开始实现  
+**状态：** 用户确认；实现计划已编写
 **上游参考：** `upstream/DS-Bot`（`ds-bot` 0.2.3，Apache-2.0）
+
+**实现计划：** `docs/superpowers/plans/2026-10-29-codex-bot.md`
 
 ## 目标
 

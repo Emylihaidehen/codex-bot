@@ -1,8 +1,10 @@
 # Codex-BOT Design Specification
 
 **Date:** 2026-10-29  
-**Status:** Awaiting user review before implementation  
+**Status:** Approved by user; implementation plan prepared
 **Upstream reference:** `upstream/DS-Bot` (`ds-bot` 0.2.3, Apache-2.0)
+
+**Implementation plan:** `docs/superpowers/plans/2026-10-29-codex-bot.md`
 
 ## Goal
 
