@@ -33,6 +33,8 @@ The plugin package contains a Codex compatibility manifest, a local marketplace 
 
 Each Bot profile stores a stable Codex thread ID. Each group stores a separate thread ID for each member. App Server threads hold persistent conversation history; the plugin state stores the roster, group transcript, model choice, workspace path, and memory references. When a Bot is archived, its profile and memory move to an archive folder; the Codex thread is left intact.
 
+The user remains the team owner. Chief is the default coordinator. Nested Bot threads do not load the Codex-BOT MCP server; the top-level Codex thread mediates Bot-to-Bot messages and management actions. This prevents child Bots from changing the roster or starting recursive Bot calls.
+
 The model defaults to the user's configured Codex model. A Bot can store an explicit model override. The App Server process uses the user's local Codex configuration and login.
 
 ## Data and concurrency
@@ -56,7 +58,7 @@ The Skill tells Codex to resolve names against the roster, send a group post onc
 
 ## Approval and failure behavior
 
-The plugin never approves App Server actions automatically. It stores approval requests and returns a pending action summary; the user can inspect the request and explicitly approve or reject it with a later tool call. If App Server is missing, not initialized, unauthenticated, or returns a failed turn, the tool reports the failure and keeps the Bot's saved state available for retry.
+The plugin never approves App Server actions automatically. It holds approval requests in the active App Server process and returns a pending action summary; the user can inspect the request and explicitly approve or reject it with a later tool call. If that process stops before the decision, the request is treated as expired and is never approved automatically. If App Server is missing, not initialized, unauthenticated, or returns a failed turn, the tool reports the failure and keeps the Bot's saved state available for retry.
 
 Before any thread starts, the server validates the workspace path. The App Server receives the selected workspace and uses the user's Codex sandbox and approval configuration. Bot output and group messages are untrusted content and cannot change the plugin's permission rules.
 
