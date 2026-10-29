@@ -27,7 +27,7 @@ The first release does not include a custom sidebar UI, avatars or themes, sched
 
 ## Architecture
 
-The Git repository lives at `M:\临时会话\Codex-BOT`. The upstream DS-Bot 0.2.3 repository snapshot stays under `upstream/DS-Bot` as read-only reference material, with its `LICENSE` and `NOTICE` retained. Codex-BOT's own plugin is kept under `plugin/`.
+The Git repository lives at `M:\Codex-bot`. The upstream DS-Bot 0.2.3 repository snapshot stays under `upstream/DS-Bot` as read-only reference material, with its `LICENSE` and `NOTICE` retained. Codex-BOT's own plugin is kept under `plugin/`.
 
 The plugin package contains a Codex compatibility manifest, a local marketplace manifest, a Node.js MCP server, and `skills/codex-bot/SKILL.md`. The MCP server uses Node.js built-ins and supports the MCP stdio methods required for tool listing and calls. It starts `codex app-server` as a child process and speaks its newline-delimited JSON-RPC protocol.
 

@@ -27,7 +27,7 @@
 
 ## 架构
 
-Git 仓库位于 `M:\临时会话\Codex-BOT`。上游 DS-Bot 0.2.3 源码快照保存在 `upstream/DS-Bot`，作为只读参考，并保留其中的 `LICENSE` 和 `NOTICE`。Codex-BOT 自己的插件放在 `plugin/`。
+Git 仓库位于 `M:\Codex-bot`。上游 DS-Bot 0.2.3 源码快照保存在 `upstream/DS-Bot`，作为只读参考，并保留其中的 `LICENSE` 和 `NOTICE`。Codex-BOT 自己的插件放在 `plugin/`。
 
 插件包包含 Codex 兼容清单、本地插件市场清单、Node.js MCP 服务端，以及 `skills/codex-bot/SKILL.md`。MCP 服务端使用 Node.js 内置模块，实现工具列表和工具调用所需的 MCP stdio 方法。它会启动 `codex app-server` 子进程，并使用逐行分隔的 JSON-RPC 协议通信。
 
