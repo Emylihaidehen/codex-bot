@@ -1,0 +1,62 @@
+# Codex-BOT
+
+Codex-BOT 是一个本机 Codex 插件，用于管理有独立持久对话的 Bot 团队。Bot 通过本机 `codex app-server` 运行；插件提供私聊、隔离群聊、显式 Markdown 记忆和待决审批管理。
+
+本项目独立实现，不是 OpenAI 官方产品，也不代表 OpenAI。上游 [DS-Bot 源码快照](upstream/README.md)仅作为只读行为参考，插件不会加载或执行该目录中的代码。上游许可证和第三方归属见 [`upstream/DS-Bot/LICENSE`](upstream/DS-Bot/LICENSE) 与 [`upstream/DS-Bot/NOTICE`](upstream/DS-Bot/NOTICE)。
+
+## 运行条件
+
+- 本机已安装 Codex CLI，并且 `codex` 命令可从终端启动。
+- 已安装 Node.js 18 或更高版本，并且 `node` 命令可用；插件 MCP 服务使用 Node.js 内置模块。
+- 本机 Codex CLI 使用有效的用户登录状态。
+- Codex App Server 当前属于实验性接口，升级 Codex 后协议行为可能变化。插件会使用安装版本的 App Server；Bot 线程继承本机默认模型、沙箱和审批策略。
+
+Bot 的 App Server 线程不会加载 MCP server 或插件，避免递归调用 Codex-BOT。Bot 仍使用 Codex 提供的本机工作区能力，并遵循用户当前的沙箱和审批设置。
+
+## 安装
+
+在 PowerShell 中运行：
+
+```powershell
+codex plugin marketplace add M:\Codex-bot
+codex plugin add codex-bot@codex-bot
+```
+
+卸载可运行 `codex plugin remove codex-bot@codex-bot`。本仓库通过本地 marketplace 分发；v0.1 不提交到公开插件市场。
+
+## 使用
+
+安装后，在 Codex 中直接提出需求。插件 Skill 会调用对应工具：
+
+- Bot：`bot_list`、`bot_create`、`bot_update`、`bot_archive`、`bot_send_message`。
+- 群聊：`group_list`、`group_create`、`group_send_message`。
+- 记忆：`memory_read`、`memory_update`。
+- 审批：`approval_list`、`approval_decide`。
+
+例如：
+
+- “列出 Bot，创建一个负责代码审查的 Bot。”
+- “让 Chief 检查这个实现，重点关注错误处理。”
+- “创建一个包含 Chief 和 Reviewer 的群，设置管理员优先回复。”
+- “在工程群里让 `@Reviewer` 评审这个改动。”
+- “读取团队记忆；把这条约定追加进去。”
+
+每个 Bot 有独立的私聊线程；每个 Bot 在每个群聊里也有单独线程。群聊只传递群内公开记录，不包含 Bot 私聊。群聊每条消息最多收集 6 条 Bot 回复。Bot 记忆和团队记忆只会在明确调用记忆工具后更改。
+
+## 审批
+
+Codex-BOT 不会自动批准 App Server 请求。遇到命令执行、文件变更或权限审批时，插件会返回待决请求供用户查看；只有用户明确决定后才调用 `approval_decide`。审批只适用于当前请求；App Server 进程退出后，未处理请求会过期。
+
+## 数据目录
+
+默认目录为 `%USERPROFILE%\.codex-bot`。可在启动 Codex 前设置 `CODEX_BOT_HOME` 指向其他位置：
+
+```powershell
+$env:CODEX_BOT_HOME = 'D:\Codex-BOT-Data'
+```
+
+目录包含版本化的 `state.json`、团队与 Bot Markdown 记忆、默认工作目录、归档 Bot 记录和并发锁。Codex-BOT 不将运行状态写入 Git 仓库。不要把密钥或凭据写入记忆。
+
+## v0.1 范围
+
+当前版本不包含自定义侧栏界面、头像或主题、定时任务、浏览器分区、密钥存储、用量分析、自动记忆审阅或跨设备同步。

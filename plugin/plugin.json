@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "codex-bot",
+  "version": "0.1.0",
+  "description": "在本机 Codex 中管理持久协作 Bot、群聊与显式记忆。",
+  "author": {
+    "name": "Codex-BOT"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Codex-BOT",
+        "shortDescription": "持久协作 Bot 团队",
+        "longDescription": "在本机 Codex 中管理拥有独立长期对话的 Bot，组织隔离的群聊，并显式维护团队或 Bot 记忆。Bot 通过本机 Codex App Server 执行，并遵循当前 Codex 沙箱和审批设置。此项目由社区独立维护，并非 OpenAI 官方产品。",
+        "developerName": "Codex-BOT",
+        "category": "Developer Tools",
+        "capabilities": []
+      }
+    }
+  }
+}
