@@ -20,7 +20,7 @@ export class CodexAppServer extends EventEmitter {
     env = process.env,
     requestTimeoutMs = 30_000,
     shutdownTimeoutMs = 2_000,
-    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.1" },
+    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.3" },
   } = {}) {
     super();
     this.command = command;

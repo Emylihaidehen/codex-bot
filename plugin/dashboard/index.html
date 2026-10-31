@@ -11,6 +11,7 @@
     aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}.brand{padding:22px 20px 16px;display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#8097ff,#4d62c8);font-weight:800;color:white}.brand h1{font-size:15px;margin:0}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.switch{display:flex;margin:0 14px 12px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.switch button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px;border-radius:7px;cursor:pointer}.switch button.active{background:var(--panel2);color:var(--text)}.list-head{padding:8px 20px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.conversation-list{padding:0 9px 10px;overflow:auto;flex:1}.conversation{border:0;background:transparent;width:100%;display:flex;align-items:center;text-align:left;gap:11px;padding:10px;border-radius:9px;cursor:pointer}.conversation:hover{background:var(--panel2)}.conversation.active{background:#292e3a}.avatar{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:#30374a;color:#c7d1ff;font-weight:650}.conv-copy{min-width:0;flex:1}.conv-name{font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.conv-preview{margin-top:4px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.count{color:var(--muted);font-size:11px}.aside-foot{padding:14px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
     main{min-width:0;display:flex;flex-direction:column;background:var(--bg)}.topbar{height:68px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid var(--line);background:var(--panel)}.title-wrap{min-width:0}.title-wrap h2{font-size:16px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.title-wrap p{font-size:12px;color:var(--muted);margin:4px 0 0}.online{font-size:12px;color:var(--good);white-space:nowrap}.messages{flex:1;overflow:auto;padding:24px max(22px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}.load-more{align-self:center;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:7px 12px;border-radius:8px;cursor:pointer}.message{max-width:min(760px,86%);display:flex;flex-direction:column;gap:5px}.message.user{align-self:flex-end;align-items:flex-end}.message.bot{align-self:flex-start;align-items:flex-start}.meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;padding:0 3px}.bubble{padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bot);border:1px solid var(--line)}.user .bubble{background:var(--user);border-color:#394b70}.empty{margin:auto;text-align:center;color:var(--muted);max-width:380px;line-height:1.7}.empty strong{display:block;color:var(--text);font-size:17px;margin-bottom:7px}.approval-wrap{padding:0 22px}.approval{max-width:850px;margin:0 auto 10px;padding:12px 14px;border:1px solid #836b35;background:#292518;border-radius:11px}.approval-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.approval-title{font-weight:650;color:#f3d68a}.approval-summary{margin:7px 0;color:#e6dfca;white-space:pre-wrap;overflow-wrap:anywhere}.approval-actions{display:flex;gap:8px}.approval-actions button{border:1px solid #6c624b;background:#393328;padding:6px 11px;border-radius:7px;cursor:pointer}.approval-actions button.accept{background:#536a3a;border-color:#718c54}.approval-actions button:disabled{opacity:.5;cursor:wait}
     .composer-wrap{padding:12px 22px 18px;border-top:1px solid var(--line);background:var(--panel)}.composer{max-width:850px;margin:auto;border:1px solid #414753;background:var(--bg);border-radius:14px;padding:10px 11px 9px}.composer textarea{display:block;width:100%;resize:none;min-height:42px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);padding:4px 5px;line-height:1.5}.composer-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 3px 0;color:var(--muted);font-size:11px}.send{border:0;background:#7188eb;color:white;border-radius:8px;padding:7px 13px;cursor:pointer}.send:disabled{opacity:.5;cursor:wait}.notice{position:fixed;right:18px;bottom:16px;max-width:min(420px,calc(100vw - 36px));padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);box-shadow:0 6px 24px #0005;z-index:4}.notice.error{border-color:#904b51;color:#ffd1d1}.notice[hidden]{display:none}
+    .message.pending .bubble{color:var(--muted);border-style:dashed}
     @media(max-width:680px){.shell{grid-template-columns:78px minmax(0,1fr)}.brand{padding:14px 0;justify-content:center}.brand .brand-copy,.list-head,.conv-copy,.count,.aside-foot{display:none}.switch{flex-direction:column;margin:0 5px 8px;padding:2px}.switch button{font-size:10px;padding:7px 0}.conversation-list{padding:0 8px}.conversation{justify-content:center;padding:8px}.avatar{width:38px;height:38px}.topbar{height:60px;padding:0 14px}.messages{padding:18px 12px}.message{max-width:94%}.composer-wrap{padding:10px}.approval-wrap{padding:0 10px}.approval-top{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
@@ -34,7 +35,7 @@
   <script nonce="__CODEX_BOT_NONCE__">
     const TOKEN = "__CODEX_BOT_TOKEN__";
     const $ = (id) => document.getElementById(id);
-    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, loading: false, sending: false, timer: null };
+    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, loadingKeys: new Set(), sendingKeys: new Set(), timer: null };
 
     async function api(path, options = {}) {
       const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${TOKEN}`, ...(options.headers || {}) } });
@@ -47,6 +48,8 @@
       clearTimeout(notice.timer); notice.timer = setTimeout(() => { element.hidden = true; }, 4200);
     }
     function selected() { return (state.kind === "bot" ? state.bots : state.groups).find((entry) => entry.id === state.selectedId); }
+    function conversationKey(kind, id) { return id ? `${kind}:${id}` : ""; }
+    function currentConversationKey() { return conversationKey(state.kind, state.selectedId); }
     function preview(entry) {
       const last = entry.lastMessage;
       if (!last) return state.kind === "bot" ? entry.role || "私人会话" : `${entry.memberNames.length} 位成员`;
@@ -70,10 +73,11 @@
     }
     function renderMessages({ keepPosition = false } = {}) {
       const host = $("messages"); const oldHeight = host.scrollHeight; const oldTop = host.scrollTop; host.replaceChildren();
+      const entry = selected(); const key = entry ? conversationKey(state.kind, entry.id) : ""; const pending = Boolean(key && state.sendingKeys.has(key));
       if (state.nextCursor) {
         const more = document.createElement("button"); more.type = "button"; more.className = "load-more"; more.textContent = "加载更早消息"; more.addEventListener("click", loadOlder); host.append(more);
       }
-      if (!state.messages.length) {
+      if (!state.messages.length && !pending) {
         const empty = document.createElement("div"); empty.className = "empty"; const title = document.createElement("strong"); title.textContent = "还没有消息";
         empty.append(title, document.createTextNode("发送第一条消息，开始这个独立会话。")); host.append(empty);
       } else {
@@ -85,31 +89,39 @@
           const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.textContent = message.content || "";
           row.append(meta, bubble); host.append(row);
         }
+        if (pending) {
+          const row = document.createElement("article"); row.className = "message bot pending";
+          const meta = document.createElement("div"); meta.className = "meta"; meta.textContent = entry.name || "Bot";
+          const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.textContent = "正在处理，回复可能需要几分钟…";
+          row.append(meta, bubble); host.append(row);
+        }
       }
       if (keepPosition) host.scrollTop = oldTop + Math.max(0, host.scrollHeight - oldHeight); else host.scrollTop = host.scrollHeight;
-      const entry = selected();
       $("chatTitle").textContent = entry ? entry.name : "选择一个会话";
       $("chatSubtitle").textContent = entry ? state.kind === "bot" ? `${entry.role || "协作助手"} · 私聊` : `${(entry.memberNames || []).join("、")} · 群聊` : "私聊和群聊各自使用隔离的历史记录";
-      $("messageInput").disabled = !entry;
-      $("sendButton").disabled = !entry || state.sending;
+      $("messageInput").disabled = !entry || pending;
+      $("sendButton").disabled = !entry || pending;
     }
-    async function loadMessages({ reset = true, keepPosition = false } = {}) {
-      const entry = selected(); if (!entry || state.loading) return;
-      state.loading = true;
+    async function loadMessages({ reset = true, keepPosition = false, allowDuringSend = false } = {}) {
+      const kind = state.kind; const entry = selected(); if (!entry) return;
+      const key = conversationKey(kind, entry.id);
+      if (state.loadingKeys.has(key) || (state.sendingKeys.has(key) && !allowDuringSend)) return;
+      state.loadingKeys.add(key);
       try {
         let result;
-        if (state.kind === "bot") {
+        if (kind === "bot") {
           const cursor = reset ? "" : state.nextCursor;
           result = await api(`/api/bots/${encodeURIComponent(entry.id)}/messages?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
         } else {
           const cursor = reset ? "" : state.nextCursor;
           result = await api(`/api/groups/${encodeURIComponent(entry.id)}/messages?limit=50${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`);
         }
+        if (currentConversationKey() !== key) return;
         if (reset) state.messages = result.messages || []; else state.messages = [...(result.messages || []), ...state.messages];
         state.nextCursor = result.nextCursor || null; renderMessages({ keepPosition: keepPosition || !reset });
       } catch (error) {
-        if (!String(error.message).includes("already using")) notice(error.message, true);
-      } finally { state.loading = false; }
+        if (currentConversationKey() === key && !String(error.message).includes("already using")) notice(error.message, true);
+      } finally { state.loadingKeys.delete(key); }
     }
     async function loadOlder() { await loadMessages({ reset: false, keepPosition: true }); }
     async function refreshState() {
@@ -162,19 +174,27 @@
       } catch (error) { notice(error.message, true); button.disabled = false; }
     }
     async function sendMessage(event) {
-      event.preventDefault(); const entry = selected(); const input = $("messageInput"); const message = input.value.trim();
-      if (!entry || !message || state.sending) return;
-      state.sending = true; $("sendButton").disabled = true; input.disabled = true;
-      state.messages.push({ id: `local-${Date.now()}`, role: "user", content: message, createdAt: new Date().toISOString() }); renderMessages(); input.value = "";
+      event.preventDefault(); const kind = state.kind; const entry = selected(); const input = $("messageInput"); const message = input.value.trim();
+      if (!entry || !message) return;
+      const key = conversationKey(kind, entry.id); if (state.sendingKeys.has(key)) return;
+      const localMessageId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      state.sendingKeys.add(key);
+      state.messages.push({ id: localMessageId, role: "user", content: message, createdAt: new Date().toISOString() }); renderMessages(); input.value = "";
       try {
-        const path = state.kind === "bot" ? `/api/bots/${encodeURIComponent(entry.id)}/messages` : `/api/groups/${encodeURIComponent(entry.id)}/messages`;
+        const path = kind === "bot" ? `/api/bots/${encodeURIComponent(entry.id)}/messages` : `/api/groups/${encodeURIComponent(entry.id)}/messages`;
         const result = await api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });
         if (result.status === "pending") notice("消息已发送，等待你处理 Bot 的审批请求。");
         else if (Array.isArray(result.errors) && result.errors.length) notice(`收到 ${result.replies?.length || 0} 条回复，另有 ${result.errors.length} 位 Bot 未完成。`, true);
         else notice("消息已发送。");
-        await refreshState(); await loadMessages(); await refreshApprovals();
-      } catch (error) { notice(error.message, true); state.messages = state.messages.filter((item) => !String(item.id).startsWith("local-")); await loadMessages(); }
-      finally { state.sending = false; input.disabled = !selected(); $("sendButton").disabled = !selected(); input.focus(); }
+        await refreshState();
+        if (currentConversationKey() === key) { await loadMessages({ allowDuringSend: true }); await refreshApprovals(); }
+      } catch (error) {
+        notice(`${entry.name}: ${error.message}`, true);
+        if (currentConversationKey() === key) { state.messages = state.messages.filter((item) => item.id !== localMessageId); await loadMessages({ allowDuringSend: true }); }
+      } finally {
+        state.sendingKeys.delete(key);
+        if (currentConversationKey() === key) { renderMessages(); input.focus(); }
+      }
     }
     $("botsTab").addEventListener("click", () => setKind("bot")); $("groupsTab").addEventListener("click", () => setKind("group")); $("composer").addEventListener("submit", sendMessage);
     $("messageInput").addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); } });
