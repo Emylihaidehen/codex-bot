@@ -93,23 +93,8 @@ function objectSchema(properties = {}, required = [], constraints = {}) {
 const stringSchema = { type: "string" };
 const nonEmptyString = { type: "string", minLength: 1 };
 
-export function registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard } = {}) {
-  if (!registry || typeof registry.registerTool !== "function") {
-    throw new TypeError("A tool registry is required.");
-  }
-  if (!bots || !groups || !memory || !approvals || !dashboard?.open) {
-    throw new TypeError("Bot, group, memory, approval, and dashboard services are required.");
-  }
-
-  const botId = { type: "string", minLength: 1 };
-  const groupId = { type: "string", minLength: 1 };
-  const tools = [
-    {
-      name: "dashboard_open",
-      description: "启动 Codex-BOT 本机聊天面板，返回可打开 Bot 私聊和群聊的 URL。",
-      inputSchema: objectSchema(),
-      handler: () => dashboard.open(),
-    },
+function botManagementTools(bots) {
+  return [
     {
       name: "bot_list",
       description: "列出当前可用的 Codex-BOT Bot 及其 ID、角色和工作目录。",
@@ -127,6 +112,41 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
         workspace: { type: ["string", "null"] },
       }, ["name"]),
       handler: (args) => bots.createBot(args),
+    },
+  ];
+}
+
+function registerTools(registry, tools) {
+  for (const { handler, ...definition } of tools) registry.registerTool(definition, handler);
+  return tools.map(({ name }) => name);
+}
+
+export function registerCodexBotManagementTools(registry, { bots } = {}) {
+  if (!registry || typeof registry.registerTool !== "function") {
+    throw new TypeError("A tool registry is required.");
+  }
+  if (!bots?.listBots || !bots?.createBot) {
+    throw new TypeError("Bot list and create services are required.");
+  }
+  return registerTools(registry, botManagementTools(bots));
+}
+
+export function registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard } = {}) {
+  if (!registry || typeof registry.registerTool !== "function") {
+    throw new TypeError("A tool registry is required.");
+  }
+  if (!bots || !groups || !memory || !approvals || !dashboard?.open) {
+    throw new TypeError("Bot, group, memory, approval, and dashboard services are required.");
+  }
+
+  const botId = { type: "string", minLength: 1 };
+  const groupId = { type: "string", minLength: 1 };
+  const tools = [
+    {
+      name: "dashboard_open",
+      description: "启动 Codex-BOT 本机聊天面板，返回可打开 Bot 私聊和群聊的 URL。",
+      inputSchema: objectSchema(),
+      handler: () => dashboard.open(),
     },
     {
       name: "bot_update",
@@ -235,6 +255,5 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
     },
   ];
 
-  for (const { handler, ...definition } of tools) registry.registerTool(definition, handler);
-  return tools.map(({ name }) => name);
+  return registerTools(registry, [...botManagementTools(bots), ...tools]);
 }

@@ -35,7 +35,7 @@ The plugin package contains a Codex compatibility manifest, a local marketplace 
 
 Each Bot profile stores a stable Codex thread ID. Each group stores a separate thread ID for each member. App Server threads hold persistent conversation history; the plugin state stores the roster, group transcript, model choice, workspace path, and memory references. When a Bot is archived, its profile and memory move to an archive folder; the Codex thread is left intact.
 
-The user remains the team owner. Chief is the default coordinator. Nested Bot threads do not load the Codex-BOT MCP server; the top-level Codex thread mediates Bot-to-Bot messages and management actions. This prevents child Bots from changing the roster or starting recursive Bot calls.
+The user remains the team owner. Chief is the default coordinator. Chief's private thread uses a dedicated Codex App Server with a management-only MCP server exposing `bot_list` and `bot_create`; other Bot private threads and all group threads use an App Server without that management MCP. The management server cannot route Bot messages, create groups, archive Bots, or handle approvals, preventing recursive Bot calls.
 
 The model defaults to the user's configured Codex model. A Bot can store an explicit model override. The App Server process uses the user's local Codex configuration and login.
 

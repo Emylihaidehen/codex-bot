@@ -126,6 +126,7 @@ export function createApprovalManager({ appServer }) {
     if (requests.has(key)) return;
 
     const approval = {
+      appServer: operation.context.appServer ?? appServer,
       requestId,
       operationId: operation.id,
       kind: operation.kind,
@@ -233,7 +234,7 @@ export function createApprovalManager({ appServer }) {
       }
 
       const response = responseFor(approval, decision);
-      await appServer.respondToApproval({
+      await approval.appServer.respondToApproval({
         requestId: approval.requestId,
         method: approval.method,
         response,

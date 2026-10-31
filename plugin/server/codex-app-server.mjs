@@ -1,6 +1,10 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { fileURLToPath } from "node:url";
 import { JsonlRpc } from "./jsonl-rpc.mjs";
+
+const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url));
+const MANAGEMENT_MCP_ENTRY = fileURLToPath(new URL("./main.mjs", import.meta.url));
 
 const APPROVAL_METHODS = new Set([
   "item/commandExecution/requestApproval",
@@ -20,7 +24,8 @@ export class CodexAppServer extends EventEmitter {
     env = process.env,
     requestTimeoutMs = 30_000,
     shutdownTimeoutMs = 2_000,
-    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.3" },
+    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.4" },
+    botManagementMcp = false,
   } = {}) {
     super();
     this.command = command;
@@ -29,6 +34,7 @@ export class CodexAppServer extends EventEmitter {
     this.requestTimeoutMs = requestTimeoutMs;
     this.shutdownTimeoutMs = shutdownTimeoutMs;
     this.clientInfo = clientInfo;
+    this.botManagementMcp = botManagementMcp;
     this.child = null;
     this.rpc = null;
     this.startPromise = null;
@@ -190,12 +196,22 @@ export class CodexAppServer extends EventEmitter {
   }
 
   async #startProcess() {
+    const configArgs = ["-c", "mcp_servers={}"];
+    if (this.botManagementMcp) {
+      configArgs.push(
+        "-c", `mcp_servers.codex_bot_manager.command=${JSON.stringify(process.execPath)}`,
+        "-c", `mcp_servers.codex_bot_manager.args=[${JSON.stringify(MANAGEMENT_MCP_ENTRY)}, "--management-mcp"]`,
+        "-c", `mcp_servers.codex_bot_manager.cwd=${JSON.stringify(PLUGIN_ROOT)}`,
+        "-c", 'mcp_servers.codex_bot_manager.enabled_tools=["bot_list", "bot_create"]',
+        "-c", 'mcp_servers.codex_bot_manager.default_tools_approval_mode="auto"',
+        "-c", "mcp_servers.codex_bot_manager.required=true",
+      );
+    }
     const child = spawn(this.command, [
       "app-server",
       "--listen",
       "stdio://",
-      "-c",
-      "mcp_servers={}",
+      ...configArgs,
       "-c",
       "features.plugins=false",
     ], {

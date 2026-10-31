@@ -136,7 +136,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
           threadId: existingId,
           cwd,
           model: current.model ?? null,
-          developerInstructions: buildDeveloperInstructions(current),
+          developerInstructions: buildDeveloperInstructions(current, { managementTools: false }),
         });
         return existingId;
       } catch (error) {
@@ -147,7 +147,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
     const started = await appServer.startThread({
       cwd,
       model: current.model ?? undefined,
-      developerInstructions: buildDeveloperInstructions(current),
+      developerInstructions: buildDeveloperInstructions(current, { managementTools: false }),
     });
     const threadId = typeof started === "string" ? started : started?.threadId;
     if (typeof threadId !== "string" || threadId.length === 0) {

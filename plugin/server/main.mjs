@@ -8,26 +8,36 @@ import { createMemoryService } from "./memory-service.mjs";
 import { createMcpServer } from "./mcp-protocol.mjs";
 import { resolveDataPaths } from "./paths.mjs";
 import { createStateStore } from "./state-store.mjs";
-import { createToolRegistry, registerCodexBotTools } from "./tool-registry.mjs";
+import { createToolRegistry, registerCodexBotManagementTools, registerCodexBotTools } from "./tool-registry.mjs";
 
-export function createRuntime({ input = process.stdin, output = process.stdout, log } = {}) {
+export function createRuntime({ input = process.stdin, output = process.stdout, log, managementOnly = false } = {}) {
   const paths = resolveDataPaths();
   const store = createStateStore({ paths });
   const appServer = new CodexAppServer();
+  const chiefAppServer = new CodexAppServer({ botManagementMcp: true });
   const approvals = createApprovalManager({ appServer });
-  const bots = createBotService({ store, paths, appServer, approvalManager: approvals });
+  const bots = createBotService({
+    store,
+    paths,
+    appServer,
+    appServerForBot: (bot) => bot.id === "chief" ? chiefAppServer : appServer,
+    approvalManager: approvals,
+  });
   const groups = createGroupService({ store, paths, appServer, approvalManager: approvals });
   const memory = createMemoryService({ paths, store });
   const dashboard = createDashboardServer({ store, bots, groups, approvals });
   const registry = createToolRegistry();
-  registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard });
+  if (managementOnly) registerCodexBotManagementTools(registry, { bots });
+  else registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard });
   const mcpServer = createMcpServer({ toolRegistry: registry, log });
   let transport;
   let closing;
 
-  appServer.on("processError", (error) => {
-    approvals.close(`Codex App Server stopped: ${error.message}`);
-  });
+  for (const client of [appServer, chiefAppServer]) {
+    client.on("processError", (error) => {
+      approvals.close(`Codex App Server stopped: ${error.message}`);
+    });
+  }
 
   return Object.freeze({
     registry,
@@ -40,7 +50,7 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
       if (!closing) {
         transport?.close();
         approvals.close();
-        closing = Promise.all([dashboard.close(), appServer.close()]);
+        closing = Promise.all([dashboard.close(), appServer.close(), chiefAppServer.close()]);
       }
       return closing;
     },
@@ -48,7 +58,8 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
 }
 
 async function main() {
-  const runtime = createRuntime();
+  const managementOnly = process.argv.includes("--management-mcp");
+  const runtime = createRuntime({ managementOnly });
   if (process.argv.includes("--dashboard")) {
     const { url } = await runtime.services.dashboard.open();
     process.stdout.write(`Codex-BOT 面板：${url}\n`);

@@ -48,7 +48,7 @@ function toolArgsFrom(params) {
 
 export function createMcpServer({
   toolRegistry,
-  serverInfo = { name: "codex-bot", version: "0.2.3" },
+  serverInfo = { name: "codex-bot", version: "0.2.4" },
   log = (message) => process.stderr.write(`[codex-bot] ${message}\n`),
 } = {}) {
   if (!toolRegistry || typeof toolRegistry.listTools !== "function" || typeof toolRegistry.callTool !== "function") {
