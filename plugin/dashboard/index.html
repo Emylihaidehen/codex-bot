@@ -11,8 +11,9 @@
     aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}.brand{padding:22px 20px 16px;display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#8097ff,#4d62c8);font-weight:800;color:white}.brand h1{font-size:15px;margin:0}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.switch{display:flex;margin:0 14px 12px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.switch button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px;border-radius:7px;cursor:pointer}.switch button.active{background:var(--panel2);color:var(--text)}.list-head{padding:8px 20px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.conversation-list{padding:0 9px 10px;overflow:auto;flex:1}.conversation{border:0;background:transparent;width:100%;display:flex;align-items:center;text-align:left;gap:11px;padding:10px;border-radius:9px;cursor:pointer}.conversation:hover{background:var(--panel2)}.conversation.active{background:#292e3a}.avatar{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:#30374a;color:#c7d1ff;font-weight:650}.conv-copy{min-width:0;flex:1}.conv-name{font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.conv-preview{margin-top:4px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.count{color:var(--muted);font-size:11px}.aside-foot{padding:14px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
     main{min-width:0;display:flex;flex-direction:column;background:var(--bg)}.topbar{height:68px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid var(--line);background:var(--panel)}.title-wrap{min-width:0}.title-wrap h2{font-size:16px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.title-wrap p{font-size:12px;color:var(--muted);margin:4px 0 0}.online{font-size:12px;color:var(--good);white-space:nowrap}.messages{flex:1;overflow:auto;padding:24px max(22px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}.load-more{align-self:center;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:7px 12px;border-radius:8px;cursor:pointer}.message{max-width:min(760px,86%);display:flex;flex-direction:column;gap:5px}.message.user{align-self:flex-end;align-items:flex-end}.message.bot{align-self:flex-start;align-items:flex-start}.meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;padding:0 3px}.bubble{padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bot);border:1px solid var(--line)}.user .bubble{background:var(--user);border-color:#394b70}.empty{margin:auto;text-align:center;color:var(--muted);max-width:380px;line-height:1.7}.empty strong{display:block;color:var(--text);font-size:17px;margin-bottom:7px}.approval-wrap{padding:0 22px}.approval{max-width:850px;margin:0 auto 10px;padding:12px 14px;border:1px solid #836b35;background:#292518;border-radius:11px}.approval-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.approval-title{font-weight:650;color:#f3d68a}.approval-summary{margin:7px 0;color:#e6dfca;white-space:pre-wrap;overflow-wrap:anywhere}.approval-actions{display:flex;gap:8px}.approval-actions button{border:1px solid #6c624b;background:#393328;padding:6px 11px;border-radius:7px;cursor:pointer}.approval-actions button.accept{background:#536a3a;border-color:#718c54}.approval-actions button:disabled{opacity:.5;cursor:wait}
     .composer-wrap{padding:12px 22px 18px;border-top:1px solid var(--line);background:var(--panel)}.composer{max-width:850px;margin:auto;border:1px solid #414753;background:var(--bg);border-radius:14px;padding:10px 11px 9px}.composer textarea{display:block;width:100%;resize:none;min-height:42px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);padding:4px 5px;line-height:1.5}.composer-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 3px 0;color:var(--muted);font-size:11px}.send{border:0;background:#7188eb;color:white;border-radius:8px;padding:7px 13px;cursor:pointer}.send:disabled{opacity:.5;cursor:wait}.notice{position:fixed;right:18px;bottom:16px;max-width:min(420px,calc(100vw - 36px));padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);box-shadow:0 6px 24px #0005;z-index:4}.notice.error{border-color:#904b51;color:#ffd1d1}.notice[hidden]{display:none}
-    .message.pending .bubble{color:var(--muted);border-style:dashed}
-    @media(max-width:680px){.shell{grid-template-columns:78px minmax(0,1fr)}.brand{padding:14px 0;justify-content:center}.brand .brand-copy,.list-head,.conv-copy,.count,.aside-foot{display:none}.switch{flex-direction:column;margin:0 5px 8px;padding:2px}.switch button{font-size:10px;padding:7px 0}.conversation-list{padding:0 8px}.conversation{justify-content:center;padding:8px}.avatar{width:38px;height:38px}.topbar{height:60px;padding:0 14px}.messages{padding:18px 12px}.message{max-width:94%}.composer-wrap{padding:10px}.approval-wrap{padding:0 10px}.approval-top{align-items:flex-start;flex-direction:column}}
+    .list-search-wrap{padding:0 14px 10px}.list-search{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--muted)}.list-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}.list-search input::placeholder{color:var(--muted)}.list-search-wrap[hidden]{display:none}
+    .message.pending .bubble{color:var(--muted);border-style:dashed}.delivery-status{font-size:10px;color:var(--muted)}.delivery-status.failed{color:var(--danger)}.quote,.retry{border:0;background:transparent;color:var(--accent);font-size:11px;padding:2px 4px;cursor:pointer}.retry{border:1px solid #8b4b52;border-radius:6px;background:#392329;padding:4px 8px}.quote:disabled,.retry:disabled{opacity:.5;cursor:wait}
+    @media(max-width:680px){.shell{grid-template-columns:78px minmax(0,1fr)}.brand{padding:14px 0;justify-content:center}.brand .brand-copy,.list-head,.conv-copy,.count,.aside-foot{display:none}.switch{flex-direction:column;margin:0 5px 8px;padding:2px}.switch button{font-size:10px;padding:7px 0}.list-search-wrap{padding:0 5px 8px}.list-search{height:34px;gap:4px;padding:0 5px}.list-search input{font-size:10px}.list-search input::placeholder{color:transparent}.conversation-list{padding:0 8px}.conversation{justify-content:center;padding:8px}.avatar{width:38px;height:38px}.topbar{height:60px;padding:0 14px}.messages{padding:18px 12px}.message{max-width:94%}.composer-wrap{padding:10px}.approval-wrap{padding:0 10px}.approval-top{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
 <body>
@@ -21,6 +22,7 @@
       <div class="brand"><div class="logo">B</div><div class="brand-copy"><h1>Codex-BOT</h1><p>本机协作空间</p></div></div>
       <div class="switch" aria-label="会话类型"><button id="botsTab" class="active" type="button">Bot 私聊</button><button id="groupsTab" type="button">群聊</button></div>
       <div class="list-head" id="listLabel">Bot</div>
+      <div class="list-search-wrap" id="botSearchWrap"><label class="list-search"><span aria-hidden="true">⌕</span><input id="botSearch" type="search" aria-label="搜索 Bot" placeholder="搜索 Bot" autocomplete="off"></label></div>
       <nav class="conversation-list" id="conversationList" aria-label="会话列表"></nav>
       <div class="aside-foot">对话保存在本机 Codex-BOT 数据目录。<br>页面只接受本机连接。</div>
     </aside>
@@ -35,7 +37,7 @@
   <script nonce="__CODEX_BOT_NONCE__">
     const TOKEN = "__CODEX_BOT_TOKEN__";
     const $ = (id) => document.getElementById(id);
-    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, loadingKeys: new Set(), sendingKeys: new Set(), timer: null };
+    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, botQuery: "", deliveries: new Map(), loadingKeys: new Set(), sendingKeys: new Set(), timer: null };
 
     async function api(path, options = {}) {
       const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${TOKEN}`, ...(options.headers || {}) } });
@@ -50,6 +52,30 @@
     function selected() { return (state.kind === "bot" ? state.bots : state.groups).find((entry) => entry.id === state.selectedId); }
     function conversationKey(kind, id) { return id ? `${kind}:${id}` : ""; }
     function currentConversationKey() { return conversationKey(state.kind, state.selectedId); }
+    function conversationDeliveries(key) { return state.deliveries.get(key) || []; }
+    function mergeDeliveries(messages, key) {
+      const now = Date.now();
+      const active = conversationDeliveries(key).filter((item) => item.status === "failed" || item.status === "sending" || item.expiresAt > now);
+      state.deliveries.set(key, active);
+      const unmatched = [...active];
+      const merged = (messages || []).map((message) => {
+        if (message.role === "bot") {
+          const reply = active.find((item) => item.expiresAt > now && (item.replyIds?.includes(message.id) || (item.replyText === message.content && Math.abs(new Date(message.createdAt).valueOf() - new Date(item.createdAt).valueOf()) < 5 * 60 * 1000)));
+          return reply ? { ...message, replyStatus: "replied", replyStatusExpiresAt: reply.expiresAt } : message;
+        }
+        if (message.role !== "user") return message;
+        let matchIndex = -1; let nearest = 5 * 60 * 1000;
+        for (let index = 0; index < unmatched.length; index += 1) {
+          const item = unmatched[index]; const delta = Math.abs(new Date(message.createdAt).valueOf() - new Date(item.createdAt).valueOf());
+          if (item.content === message.content && delta < nearest) { nearest = delta; matchIndex = index; }
+        }
+        if (matchIndex < 0) return message;
+        const item = unmatched.splice(matchIndex, 1)[0];
+        return { ...message, deliveryStatus: item.status, deliveryId: item.id, statusExpiresAt: item.expiresAt };
+      });
+      for (const item of unmatched) merged.push({ ...item, role: "user", deliveryStatus: item.status, deliveryId: item.id, statusExpiresAt: item.expiresAt });
+      return merged;
+    }
     function preview(entry) {
       const last = entry.lastMessage;
       if (!last) return state.kind === "bot" ? entry.role || "私人会话" : `${entry.memberNames.length} 位成员`;
@@ -57,8 +83,11 @@
     }
     function renderList() {
       const list = $("conversationList"); list.replaceChildren();
-      const entries = state.kind === "bot" ? state.bots : state.groups;
+      const allEntries = state.kind === "bot" ? state.bots : state.groups;
+      const query = state.botQuery.trim().toLocaleLowerCase();
+      const entries = state.kind === "bot" && query ? allEntries.filter((entry) => `${entry.name} ${entry.role || ""}`.toLocaleLowerCase().includes(query)) : allEntries;
       $("listLabel").textContent = state.kind === "bot" ? "Bot" : "群聊";
+      $("botSearchWrap").hidden = state.kind !== "bot";
       for (const entry of entries) {
         const button = document.createElement("button"); button.type = "button"; button.className = `conversation${entry.id === state.selectedId ? " active" : ""}`;
         const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = (entry.name || "?").slice(0, 1).toUpperCase();
@@ -69,7 +98,7 @@
         if (state.kind === "group") { const count = document.createElement("span"); count.className = "count"; count.textContent = String(entry.messageCount || 0); button.append(count); }
         button.addEventListener("click", () => select(entry.id)); list.append(button);
       }
-      if (!entries.length) { const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = state.kind === "bot" ? "还没有 Bot" : "还没有群聊"; list.append(empty); }
+      if (!entries.length) { const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = state.kind === "bot" ? query ? "没有匹配的 Bot" : "还没有 Bot" : "还没有群聊"; list.append(empty); }
     }
     function renderMessages({ keepPosition = false } = {}) {
       const host = $("messages"); const oldHeight = host.scrollHeight; const oldTop = host.scrollTop; host.replaceChildren();
@@ -86,8 +115,12 @@
           const meta = document.createElement("div"); meta.className = "meta";
           const speaker = document.createElement("span"); speaker.textContent = message.role === "user" ? "你" : (message.speakerName || "Bot"); meta.append(speaker);
           if (message.createdAt) { const time = document.createElement("time"); const date = new Date(message.createdAt); if (!Number.isNaN(date.valueOf())) { time.dateTime = date.toISOString(); time.textContent = date.toLocaleString(); meta.append(time); } }
+          if (message.deliveryStatus) { const status = document.createElement("span"); status.className = `delivery-status${message.deliveryStatus === "failed" ? " failed" : ""}`; status.textContent = message.deliveryStatus === "sending" ? "发送中" : message.deliveryStatus === "failed" ? "发送失败" : message.deliveryStatus === "pending" ? "已发送 · 等待审批" : Date.now() < (message.statusExpiresAt || 0) ? "已发送" : ""; if (status.textContent) meta.append(status); }
+          if (message.replyStatus === "replied" && Date.now() < message.replyStatusExpiresAt) { const status = document.createElement("span"); status.className = "delivery-status"; status.textContent = "已回复"; meta.append(status); }
+          if (state.kind === "group") { const quote = document.createElement("button"); quote.type = "button"; quote.className = "quote"; quote.textContent = "引用"; quote.title = "引用这条消息"; quote.disabled = pending; quote.addEventListener("click", () => quoteMessage(message)); meta.append(quote); }
           const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.textContent = message.content || "";
           row.append(meta, bubble); host.append(row);
+          if (message.deliveryStatus === "failed") { const retry = document.createElement("button"); retry.type = "button"; retry.className = "retry"; retry.textContent = "重试发送"; retry.setAttribute("aria-label", "重试发送这条消息"); retry.addEventListener("click", () => retryDelivery(key, message.deliveryId)); row.append(retry); }
         }
         if (pending) {
           const row = document.createElement("article"); row.className = "message bot pending";
@@ -117,7 +150,7 @@
           result = await api(`/api/groups/${encodeURIComponent(entry.id)}/messages?limit=50${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`);
         }
         if (currentConversationKey() !== key) return;
-        if (reset) state.messages = result.messages || []; else state.messages = [...(result.messages || []), ...state.messages];
+        if (reset) state.messages = mergeDeliveries(result.messages || [], key); else state.messages = [...(result.messages || []), ...state.messages];
         state.nextCursor = result.nextCursor || null; renderMessages({ keepPosition: keepPosition || !reset });
       } catch (error) {
         if (currentConversationKey() === key && !String(error.message).includes("already using")) notice(error.message, true);
@@ -173,29 +206,50 @@
         await refreshApprovals(); await loadMessages();
       } catch (error) { notice(error.message, true); button.disabled = false; }
     }
-    async function sendMessage(event) {
-      event.preventDefault(); const kind = state.kind; const entry = selected(); const input = $("messageInput"); const message = input.value.trim();
-      if (!entry || !message) return;
-      const key = conversationKey(kind, entry.id); if (state.sendingKeys.has(key)) return;
-      const localMessageId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      state.sendingKeys.add(key);
-      state.messages.push({ id: localMessageId, role: "user", content: message, createdAt: new Date().toISOString() }); renderMessages(); input.value = "";
+    function quoteMessage(message) {
+      const input = $("messageInput"); const speaker = message.role === "user" ? "你" : (message.speakerName || "Bot");
+      const quote = `> 引用 ${speaker}：\n${String(message.content || "").split(/\r?\n/).map((line) => `> ${line}`).join("\n")}\n\n`;
+      const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start;
+      input.setRangeText(quote, start, end, "end"); input.focus();
+    }
+    async function retryDelivery(key, id) {
+      const [kind, conversationId] = key.split(":", 2);
+      const delivery = conversationDeliveries(key).find((item) => item.id === id);
+      if (delivery && conversationId) await deliverMessage(kind, conversationId, delivery);
+    }
+    async function deliverMessage(kind, id, delivery) {
+      const key = conversationKey(kind, id); if (state.sendingKeys.has(key)) return;
+      delivery.status = "sending"; delivery.expiresAt = 0; state.sendingKeys.add(key);
+      if (currentConversationKey() === key) { state.messages = mergeDeliveries(state.messages, key); renderMessages(); }
       try {
-        const path = kind === "bot" ? `/api/bots/${encodeURIComponent(entry.id)}/messages` : `/api/groups/${encodeURIComponent(entry.id)}/messages`;
-        const result = await api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });
+        const path = kind === "bot" ? `/api/bots/${encodeURIComponent(id)}/messages` : `/api/groups/${encodeURIComponent(id)}/messages`;
+        const result = await api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: delivery.content }) });
+        const operation = result.result || result;
+        delivery.status = result.status === "pending" ? "pending" : "sent"; delivery.expiresAt = Date.now() + 8000;
+        delivery.replyIds = (operation.replies || []).map((reply) => reply.id).filter(Boolean);
+        delivery.replyText = kind === "bot" ? operation.text : null;
         if (result.status === "pending") notice("消息已发送，等待你处理 Bot 的审批请求。");
-        else if (Array.isArray(result.errors) && result.errors.length) notice(`收到 ${result.replies?.length || 0} 条回复，另有 ${result.errors.length} 位 Bot 未完成。`, true);
+        else if (Array.isArray(operation.errors) && operation.errors.length) notice(`收到 ${operation.replies?.length || 0} 条回复，另有 ${operation.errors.length} 位 Bot 未完成。`, true);
         else notice("消息已发送。");
         await refreshState();
         if (currentConversationKey() === key) { await loadMessages({ allowDuringSend: true }); await refreshApprovals(); }
       } catch (error) {
-        notice(`${entry.name}: ${error.message}`, true);
-        if (currentConversationKey() === key) { state.messages = state.messages.filter((item) => item.id !== localMessageId); await loadMessages({ allowDuringSend: true }); }
+        delivery.status = "failed"; delivery.error = error.message;
+        notice(`${delivery.name || "会话"}: ${error.message}`, true);
+        if (currentConversationKey() === key) await loadMessages({ allowDuringSend: true });
       } finally {
         state.sendingKeys.delete(key);
-        if (currentConversationKey() === key) { renderMessages(); input.focus(); }
+        if (currentConversationKey() === key) { state.messages = mergeDeliveries(state.messages, key); renderMessages(); $("messageInput").focus(); }
       }
     }
+    async function sendMessage(event) {
+      event.preventDefault(); const kind = state.kind; const entry = selected(); const input = $("messageInput"); const message = input.value.trim();
+      if (!entry || !message) return;
+      const key = conversationKey(kind, entry.id); if (state.sendingKeys.has(key)) return;
+      const delivery = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: entry.name, content: message, createdAt: new Date().toISOString(), status: "sending" };
+      state.deliveries.set(key, [...conversationDeliveries(key), delivery]); input.value = ""; await deliverMessage(kind, entry.id, delivery);
+    }
+    $("botSearch").addEventListener("input", (event) => { state.botQuery = event.target.value; renderList(); });
     $("botsTab").addEventListener("click", () => setKind("bot")); $("groupsTab").addEventListener("click", () => setKind("group")); $("composer").addEventListener("submit", sendMessage);
     $("messageInput").addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); } });
     void refreshState(); void refreshApprovals();
