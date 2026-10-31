@@ -24,7 +24,7 @@ export class CodexAppServer extends EventEmitter {
     env = process.env,
     requestTimeoutMs = 30_000,
     shutdownTimeoutMs = 2_000,
-    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.4" },
+    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.5" },
     botManagementMcp = false,
   } = {}) {
     super();
@@ -203,7 +203,7 @@ export class CodexAppServer extends EventEmitter {
         "-c", `mcp_servers.codex_bot_manager.args=[${JSON.stringify(MANAGEMENT_MCP_ENTRY)}, "--management-mcp"]`,
         "-c", `mcp_servers.codex_bot_manager.cwd=${JSON.stringify(PLUGIN_ROOT)}`,
         "-c", 'mcp_servers.codex_bot_manager.enabled_tools=["bot_list", "bot_create"]',
-        "-c", 'mcp_servers.codex_bot_manager.default_tools_approval_mode="auto"',
+        "-c", 'mcp_servers.codex_bot_manager.default_tools_approval_mode="approve"',
         "-c", "mcp_servers.codex_bot_manager.required=true",
       );
     }
