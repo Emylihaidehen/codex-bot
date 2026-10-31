@@ -37,7 +37,7 @@ Git 仓库位于 `M:\Codex-bot`。上游 DS-Bot 0.2.3 源码快照保存在 `ups
 
 模型默认使用用户当前 Codex 配置中的模型。Bot 可以单独设置模型覆盖值。App Server 进程使用用户本机的 Codex 配置和登录状态。
 
-用户始终是团队所有者。Chief 是默认协调者。Chief 私聊使用独立的 Codex App Server，并加载仅提供 `bot_list`、`bot_create` 的管理 MCP 服务；其他 Bot 私聊和群聊使用不含管理 MCP 的 App Server。管理服务不开放 Bot 消息、群聊路由、归档或审批工具，避免递归启动 Bot 调用。
+用户始终是团队所有者。Chief 是默认协调者。Chief 私聊使用独立的 Codex App Server，并加载仅提供 `bot_list`、`bot_create`、`bot_archive` 的管理 MCP 服务；其他 Bot 私聊和群聊使用不含管理 MCP 的 App Server。管理服务不开放 Bot 消息、群聊路由、更新或审批工具，避免递归启动 Bot 调用。归档会将 Bot 移出活跃名单，保留其配置、记忆和 Codex 线程。
 
 ## 数据与并发
 

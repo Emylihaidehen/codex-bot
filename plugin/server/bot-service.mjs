@@ -34,7 +34,8 @@ export function buildDeveloperInstructions(bot, { managementTools = bot.id === "
     ? [
       "在用户明确要求创建长期或永久 Bot 时，优先使用 bot_list 检查名单，再用 bot_create 创建持久 Bot；不要用临时 subagent 代替。",
       "创建前必须有 Bot 名称；用户未提供名称时先询问。只传入用户给出的名称、角色和指令，模型或工作目录仅在用户明确指定时设置。",
-      "只有 bot_create 成功返回后，才能说 Bot 已创建。bot_list 和 bot_create 是唯一可用的团队管理工具。",
+      "用户明确要求移除 Bot 时，先用 bot_list 确认目标，再调用 bot_archive；归档会移出活跃名单并保留对话线程。",
+      "只有工具成功返回后，才能报告创建或归档完成。bot_list、bot_create 和 bot_archive 是唯一可用的团队管理工具。",
     ].join("\n\n")
     : "你是团队成员，不负责增删团队 Bot；用户要求创建 Bot 时，请说明需要由 Chief 处理。";
   return [

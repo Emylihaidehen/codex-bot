@@ -113,6 +113,12 @@ function botManagementTools(bots) {
       }, ["name"]),
       handler: (args) => bots.createBot(args),
     },
+    {
+      name: "bot_archive",
+      description: "将 Bot 从活跃名单移入归档并保存其配置与记忆；不会删除 Codex 对话线程。",
+      inputSchema: objectSchema({ botId: { type: "string", minLength: 1 } }, ["botId"]),
+      handler: (args) => bots.archiveBot(args),
+    },
   ];
 }
 
@@ -125,8 +131,8 @@ export function registerCodexBotManagementTools(registry, { bots } = {}) {
   if (!registry || typeof registry.registerTool !== "function") {
     throw new TypeError("A tool registry is required.");
   }
-  if (!bots?.listBots || !bots?.createBot) {
-    throw new TypeError("Bot list and create services are required.");
+  if (!bots?.listBots || !bots?.createBot || !bots?.archiveBot) {
+    throw new TypeError("Bot list, create, and archive services are required.");
   }
   return registerTools(registry, botManagementTools(bots));
 }
@@ -168,12 +174,6 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
         ],
       }),
       handler: (args) => bots.updateBot(args),
-    },
-    {
-      name: "bot_archive",
-      description: "归档 Bot 配置和记忆；不删除它的 Codex 线程。",
-      inputSchema: objectSchema({ botId }, ["botId"]),
-      handler: (args) => bots.archiveBot(args),
     },
     {
       name: "bot_send_message",
