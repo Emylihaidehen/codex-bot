@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "codex-bot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在本机 Codex 中管理持久协作 Bot、群聊与显式记忆。",
   "author": {
     "name": "Codex-BOT"

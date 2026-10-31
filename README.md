@@ -22,12 +22,13 @@ codex plugin marketplace add M:\Codex-bot
 codex plugin add codex-bot@codex-bot
 ```
 
-卸载可运行 `codex plugin remove codex-bot@codex-bot`。本仓库通过本地 marketplace 分发；v0.1 不提交到公开插件市场。
+卸载可运行 `codex plugin remove codex-bot@codex-bot`。本仓库通过本地 marketplace 分发；v0.2.0 不提交到公开插件市场。
 
 ## 使用
 
 安装后，在 Codex 中直接提出需求。插件 Skill 会调用对应工具：
 
+- 面板：`dashboard_open`。
 - Bot：`bot_list`、`bot_create`、`bot_update`、`bot_archive`、`bot_send_message`。
 - 群聊：`group_list`、`group_create`、`group_send_message`。
 - 记忆：`memory_read`、`memory_update`。
@@ -43,6 +44,18 @@ codex plugin add codex-bot@codex-bot
 
 每个 Bot 有独立的私聊线程；每个 Bot 在每个群聊里也有单独线程。群聊只传递群内公开记录，不包含 Bot 私聊。群聊每条消息最多收集 6 条 Bot 回复。Bot 记忆和团队记忆只会在明确调用记忆工具后更改。
 
+### 打开聊天面板
+
+在 Codex 中说“打开 Codex-BOT 面板”。插件会启动仅绑定本机回环地址的网页服务，并返回面板链接；可将链接打开到 Codex 应用内浏览器面板。面板可查看 Bot 私聊与群聊历史、发送消息和处理待决审批。它是本地网页面板，不是 Codex 原生侧栏入口；服务随当前 Codex 插件进程运行，关闭 Codex 后链接会失效。
+
+也可在 PowerShell 单独启动面板服务：
+
+```powershell
+node M:\Codex-bot\plugin\server\main.mjs --dashboard
+```
+
+终端会显示本机 URL；按 `Ctrl+C` 关闭服务。
+
 ## 审批
 
 Codex-BOT 不会自动批准 App Server 请求。遇到命令执行、文件变更或权限审批时，插件会返回待决请求供用户查看；只有用户明确决定后才调用 `approval_decide`。审批只适用于当前请求；App Server 进程退出后，未处理请求会过期。
@@ -57,6 +70,6 @@ $env:CODEX_BOT_HOME = 'D:\Codex-BOT-Data'
 
 目录包含版本化的 `state.json`、团队与 Bot Markdown 记忆、默认工作目录、归档 Bot 记录和并发锁。Codex-BOT 不将运行状态写入 Git 仓库。不要把密钥或凭据写入记忆。
 
-## v0.1 范围
+## v0.2.0 范围
 
-当前版本不包含自定义侧栏界面、头像或主题、定时任务、浏览器分区、密钥存储、用量分析、自动记忆审阅或跨设备同步。
+当前版本不包含 Codex 原生侧栏入口、头像或主题、定时任务、浏览器分区、密钥存储、用量分析、自动记忆审阅或跨设备同步。

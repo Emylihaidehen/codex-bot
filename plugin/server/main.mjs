@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import { createApprovalManager } from "./approval-manager.mjs";
 import { createBotService } from "./bot-service.mjs";
 import { CodexAppServer } from "./codex-app-server.mjs";
+import { createDashboardServer } from "./dashboard-server.mjs";
 import { createGroupService } from "./group-service.mjs";
 import { createMemoryService } from "./memory-service.mjs";
 import { createMcpServer } from "./mcp-protocol.mjs";
@@ -17,8 +18,9 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
   const bots = createBotService({ store, paths, appServer, approvalManager: approvals });
   const groups = createGroupService({ store, paths, appServer, approvalManager: approvals });
   const memory = createMemoryService({ paths, store });
+  const dashboard = createDashboardServer({ store, bots, groups, approvals });
   const registry = createToolRegistry();
-  registerCodexBotTools(registry, { bots, groups, memory, approvals });
+  registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard });
   const mcpServer = createMcpServer({ toolRegistry: registry, log });
   let transport;
   let closing;
@@ -29,7 +31,7 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
 
   return Object.freeze({
     registry,
-    services: Object.freeze({ paths, store, appServer, approvals, bots, groups, memory }),
+    services: Object.freeze({ paths, store, appServer, approvals, bots, groups, memory, dashboard }),
     start() {
       transport = mcpServer.start({ input, output });
       return transport.closed;
@@ -38,7 +40,7 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
       if (!closing) {
         transport?.close();
         approvals.close();
-        closing = appServer.close();
+        closing = Promise.all([dashboard.close(), appServer.close()]);
       }
       return closing;
     },
@@ -47,6 +49,21 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
 
 async function main() {
   const runtime = createRuntime();
+  if (process.argv.includes("--dashboard")) {
+    const { url } = await runtime.services.dashboard.open();
+    process.stdout.write(`Codex-BOT 面板：${url}\n`);
+    let resolveStop;
+    const stopped = new Promise((resolve) => { resolveStop = resolve; });
+    const stop = () => resolveStop();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    await stopped;
+    await runtime.close();
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+    return;
+  }
+
   const finished = runtime.start();
   const stop = () => runtime.close();
   process.once("SIGINT", stop);

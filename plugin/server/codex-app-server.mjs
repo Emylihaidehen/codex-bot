@@ -20,7 +20,7 @@ export class CodexAppServer extends EventEmitter {
     env = process.env,
     requestTimeoutMs = 30_000,
     shutdownTimeoutMs = 2_000,
-    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.1.0" },
+    clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.0" },
   } = {}) {
     super();
     this.command = command;
@@ -88,6 +88,26 @@ export class CodexAppServer extends EventEmitter {
     const resumedId = result?.thread?.id;
     if (!resumedId) throw new Error("Codex App Server thread/resume response omitted thread.id");
     return { threadId: resumedId, thread: result.thread, response: result };
+  }
+
+  async listThreadTurns({ threadId, cursor, limit = 30 } = {}) {
+    await this.start();
+    if (!threadId) throw new TypeError("A threadId is required to read Codex thread history");
+    if (cursor !== undefined && cursor !== null && typeof cursor !== "string") {
+      throw new TypeError("Thread history cursor must be a string");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new TypeError("Thread history limit must be an integer between 1 and 100");
+    }
+
+    const params = {
+      threadId,
+      limit,
+      itemsView: "full",
+      sortDirection: "desc",
+    };
+    if (cursor) params.cursor = cursor;
+    return this.rpc.request("thread/turns/list", params);
   }
 
   async runTurn({ threadId, input, cwd, onApprovalRequest } = {}) {

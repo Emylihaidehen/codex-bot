@@ -93,17 +93,23 @@ function objectSchema(properties = {}, required = [], constraints = {}) {
 const stringSchema = { type: "string" };
 const nonEmptyString = { type: "string", minLength: 1 };
 
-export function registerCodexBotTools(registry, { bots, groups, memory, approvals } = {}) {
+export function registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard } = {}) {
   if (!registry || typeof registry.registerTool !== "function") {
     throw new TypeError("A tool registry is required.");
   }
-  if (!bots || !groups || !memory || !approvals) {
-    throw new TypeError("Bot, group, memory, and approval services are required.");
+  if (!bots || !groups || !memory || !approvals || !dashboard?.open) {
+    throw new TypeError("Bot, group, memory, approval, and dashboard services are required.");
   }
 
   const botId = { type: "string", minLength: 1 };
   const groupId = { type: "string", minLength: 1 };
   const tools = [
+    {
+      name: "dashboard_open",
+      description: "启动 Codex-BOT 本机聊天面板，返回可打开 Bot 私聊和群聊的 URL。",
+      inputSchema: objectSchema(),
+      handler: () => dashboard.open(),
+    },
     {
       name: "bot_list",
       description: "列出当前可用的 Codex-BOT Bot 及其 ID、角色和工作目录。",

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Codex-BOT</title>
+  <style>
+    :root{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;color-scheme:light dark;--bg:#111318;--panel:#191c23;--panel2:#20242d;--line:#2d323d;--text:#eef0f5;--muted:#a2a9b7;--accent:#91a7ff;--user:#293654;--bot:#22262e;--danger:#ff8b8b;--good:#8ad8b0}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-size:14px}button,textarea{font:inherit}button{color:inherit}.shell{height:100dvh;min-height:420px;display:grid;grid-template-columns:280px minmax(0,1fr)}
+    aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}.brand{padding:22px 20px 16px;display:flex;align-items:center;gap:12px}.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#8097ff,#4d62c8);font-weight:800;color:white}.brand h1{font-size:15px;margin:0}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}.switch{display:flex;margin:0 14px 12px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.switch button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px;border-radius:7px;cursor:pointer}.switch button.active{background:var(--panel2);color:var(--text)}.list-head{padding:8px 20px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.conversation-list{padding:0 9px 10px;overflow:auto;flex:1}.conversation{border:0;background:transparent;width:100%;display:flex;align-items:center;text-align:left;gap:11px;padding:10px;border-radius:9px;cursor:pointer}.conversation:hover{background:var(--panel2)}.conversation.active{background:#292e3a}.avatar{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;background:#30374a;color:#c7d1ff;font-weight:650}.conv-copy{min-width:0;flex:1}.conv-name{font-weight:560;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.conv-preview{margin-top:4px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.count{color:var(--muted);font-size:11px}.aside-foot{padding:14px 18px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
+    main{min-width:0;display:flex;flex-direction:column;background:var(--bg)}.topbar{height:68px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid var(--line);background:var(--panel)}.title-wrap{min-width:0}.title-wrap h2{font-size:16px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.title-wrap p{font-size:12px;color:var(--muted);margin:4px 0 0}.online{font-size:12px;color:var(--good);white-space:nowrap}.messages{flex:1;overflow:auto;padding:24px max(22px,calc((100% - 850px)/2));display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}.load-more{align-self:center;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:7px 12px;border-radius:8px;cursor:pointer}.message{max-width:min(760px,86%);display:flex;flex-direction:column;gap:5px}.message.user{align-self:flex-end;align-items:flex-end}.message.bot{align-self:flex-start;align-items:flex-start}.meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;padding:0 3px}.bubble{padding:11px 14px;border-radius:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bot);border:1px solid var(--line)}.user .bubble{background:var(--user);border-color:#394b70}.empty{margin:auto;text-align:center;color:var(--muted);max-width:380px;line-height:1.7}.empty strong{display:block;color:var(--text);font-size:17px;margin-bottom:7px}.approval-wrap{padding:0 22px}.approval{max-width:850px;margin:0 auto 10px;padding:12px 14px;border:1px solid #836b35;background:#292518;border-radius:11px}.approval-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.approval-title{font-weight:650;color:#f3d68a}.approval-summary{margin:7px 0;color:#e6dfca;white-space:pre-wrap;overflow-wrap:anywhere}.approval-actions{display:flex;gap:8px}.approval-actions button{border:1px solid #6c624b;background:#393328;padding:6px 11px;border-radius:7px;cursor:pointer}.approval-actions button.accept{background:#536a3a;border-color:#718c54}.approval-actions button:disabled{opacity:.5;cursor:wait}
+    .composer-wrap{padding:12px 22px 18px;border-top:1px solid var(--line);background:var(--panel)}.composer{max-width:850px;margin:auto;border:1px solid #414753;background:var(--bg);border-radius:14px;padding:10px 11px 9px}.composer textarea{display:block;width:100%;resize:none;min-height:42px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);padding:4px 5px;line-height:1.5}.composer-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 3px 0;color:var(--muted);font-size:11px}.send{border:0;background:#7188eb;color:white;border-radius:8px;padding:7px 13px;cursor:pointer}.send:disabled{opacity:.5;cursor:wait}.notice{position:fixed;right:18px;bottom:16px;max-width:min(420px,calc(100vw - 36px));padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);box-shadow:0 6px 24px #0005;z-index:4}.notice.error{border-color:#904b51;color:#ffd1d1}.notice[hidden]{display:none}
+    @media(max-width:680px){.shell{grid-template-columns:78px minmax(0,1fr)}.brand{padding:14px 0;justify-content:center}.brand .brand-copy,.list-head,.conv-copy,.count,.aside-foot{display:none}.switch{flex-direction:column;margin:0 5px 8px;padding:2px}.switch button{font-size:10px;padding:7px 0}.conversation-list{padding:0 8px}.conversation{justify-content:center;padding:8px}.avatar{width:38px;height:38px}.topbar{height:60px;padding:0 14px}.messages{padding:18px 12px}.message{max-width:94%}.composer-wrap{padding:10px}.approval-wrap{padding:0 10px}.approval-top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><div class="logo">B</div><div class="brand-copy"><h1>Codex-BOT</h1><p>本机协作空间</p></div></div>
+      <div class="switch" aria-label="会话类型"><button id="botsTab" class="active" type="button">Bot 私聊</button><button id="groupsTab" type="button">群聊</button></div>
+      <div class="list-head" id="listLabel">Bot</div>
+      <nav class="conversation-list" id="conversationList" aria-label="会话列表"></nav>
+      <div class="aside-foot">对话保存在本机 Codex-BOT 数据目录。<br>页面只接受本机连接。</div>
+    </aside>
+    <main>
+      <header class="topbar"><div class="title-wrap"><h2 id="chatTitle">选择一个会话</h2><p id="chatSubtitle">私聊和群聊各自使用隔离的历史记录</p></div><div class="online">● 本机服务已连接</div></header>
+      <section class="approval-wrap" id="approvalList" aria-live="polite"></section>
+      <section class="messages" id="messages" role="log" aria-live="polite"><div class="empty"><strong>欢迎使用 Codex-BOT</strong>从左侧选择一个 Bot 私聊或群组，查看历史并继续对话。</div></section>
+      <div class="composer-wrap"><form class="composer" id="composer"><textarea id="messageInput" aria-label="消息" placeholder="选择会话后发送消息…" rows="2" disabled></textarea><div class="composer-foot"><span>Enter 发送 · Shift+Enter 换行</span><button class="send" id="sendButton" type="submit" disabled>发送</button></div></form></div>
+    </main>
+  </div>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <script nonce="__CODEX_BOT_NONCE__">
+    const TOKEN = "__CODEX_BOT_TOKEN__";
+    const $ = (id) => document.getElementById(id);
+    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, loading: false, sending: false, timer: null };
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${TOKEN}`, ...(options.headers || {}) } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
+      return result;
+    }
+    function notice(message, isError = false) {
+      const element = $("notice"); element.textContent = message; element.classList.toggle("error", isError); element.hidden = false;
+      clearTimeout(notice.timer); notice.timer = setTimeout(() => { element.hidden = true; }, 4200);
+    }
+    function selected() { return (state.kind === "bot" ? state.bots : state.groups).find((entry) => entry.id === state.selectedId); }
+    function preview(entry) {
+      const last = entry.lastMessage;
+      if (!last) return state.kind === "bot" ? entry.role || "私人会话" : `${entry.memberNames.length} 位成员`;
+      return last.content || "";
+    }
+    function renderList() {
+      const list = $("conversationList"); list.replaceChildren();
+      const entries = state.kind === "bot" ? state.bots : state.groups;
+      $("listLabel").textContent = state.kind === "bot" ? "Bot" : "群聊";
+      for (const entry of entries) {
+        const button = document.createElement("button"); button.type = "button"; button.className = `conversation${entry.id === state.selectedId ? " active" : ""}`;
+        const avatar = document.createElement("span"); avatar.className = "avatar"; avatar.textContent = (entry.name || "?").slice(0, 1).toUpperCase();
+        const copy = document.createElement("span"); copy.className = "conv-copy";
+        const title = document.createElement("span"); title.className = "conv-name"; title.textContent = entry.name;
+        const sub = document.createElement("span"); sub.className = "conv-preview"; sub.textContent = preview(entry);
+        copy.append(title, sub); button.append(avatar, copy);
+        if (state.kind === "group") { const count = document.createElement("span"); count.className = "count"; count.textContent = String(entry.messageCount || 0); button.append(count); }
+        button.addEventListener("click", () => select(entry.id)); list.append(button);
+      }
+      if (!entries.length) { const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = state.kind === "bot" ? "还没有 Bot" : "还没有群聊"; list.append(empty); }
+    }
+    function renderMessages({ keepPosition = false } = {}) {
+      const host = $("messages"); const oldHeight = host.scrollHeight; const oldTop = host.scrollTop; host.replaceChildren();
+      if (state.nextCursor) {
+        const more = document.createElement("button"); more.type = "button"; more.className = "load-more"; more.textContent = "加载更早消息"; more.addEventListener("click", loadOlder); host.append(more);
+      }
+      if (!state.messages.length) {
+        const empty = document.createElement("div"); empty.className = "empty"; const title = document.createElement("strong"); title.textContent = "还没有消息";
+        empty.append(title, document.createTextNode("发送第一条消息，开始这个独立会话。")); host.append(empty);
+      } else {
+        for (const message of state.messages) {
+          const row = document.createElement("article"); row.className = `message ${message.role === "user" ? "user" : "bot"}`;
+          const meta = document.createElement("div"); meta.className = "meta";
+          const speaker = document.createElement("span"); speaker.textContent = message.role === "user" ? "你" : (message.speakerName || "Bot"); meta.append(speaker);
+          if (message.createdAt) { const time = document.createElement("time"); const date = new Date(message.createdAt); if (!Number.isNaN(date.valueOf())) { time.dateTime = date.toISOString(); time.textContent = date.toLocaleString(); meta.append(time); } }
+          const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.textContent = message.content || "";
+          row.append(meta, bubble); host.append(row);
+        }
+      }
+      if (keepPosition) host.scrollTop = oldTop + Math.max(0, host.scrollHeight - oldHeight); else host.scrollTop = host.scrollHeight;
+      const entry = selected();
+      $("chatTitle").textContent = entry ? entry.name : "选择一个会话";
+      $("chatSubtitle").textContent = entry ? state.kind === "bot" ? `${entry.role || "协作助手"} · 私聊` : `${(entry.memberNames || []).join("、")} · 群聊` : "私聊和群聊各自使用隔离的历史记录";
+      $("messageInput").disabled = !entry;
+      $("sendButton").disabled = !entry || state.sending;
+    }
+    async function loadMessages({ reset = true, keepPosition = false } = {}) {
+      const entry = selected(); if (!entry || state.loading) return;
+      state.loading = true;
+      try {
+        let result;
+        if (state.kind === "bot") {
+          const cursor = reset ? "" : state.nextCursor;
+          result = await api(`/api/bots/${encodeURIComponent(entry.id)}/messages?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+        } else {
+          const cursor = reset ? "" : state.nextCursor;
+          result = await api(`/api/groups/${encodeURIComponent(entry.id)}/messages?limit=50${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`);
+        }
+        if (reset) state.messages = result.messages || []; else state.messages = [...(result.messages || []), ...state.messages];
+        state.nextCursor = result.nextCursor || null; renderMessages({ keepPosition: keepPosition || !reset });
+      } catch (error) {
+        if (!String(error.message).includes("already using")) notice(error.message, true);
+      } finally { state.loading = false; }
+    }
+    async function loadOlder() { await loadMessages({ reset: false, keepPosition: true }); }
+    async function refreshState() {
+      try {
+        const result = await api("/api/state"); state.bots = result.bots || []; state.groups = result.groups || [];
+        const entries = state.kind === "bot" ? state.bots : state.groups;
+        let selectionChanged = false;
+        if (!entries.some((entry) => entry.id === state.selectedId)) {
+          state.selectedId = entries[0]?.id || null; state.messages = []; state.nextCursor = null; selectionChanged = true;
+        }
+        renderList(); if (state.selectedId && (selectionChanged || !state.messages.length)) await loadMessages();
+      } catch (error) { notice(error.message, true); }
+    }
+    async function select(id) { state.selectedId = id; state.messages = []; state.nextCursor = null; renderList(); renderMessages(); await loadMessages(); await refreshApprovals(); }
+    function setKind(kind) {
+      if (state.kind === kind) return; state.kind = kind; state.selectedId = null; state.messages = []; state.nextCursor = null;
+      $("botsTab").classList.toggle("active", kind === "bot"); $("groupsTab").classList.toggle("active", kind === "group"); renderList(); renderMessages(); void refreshState();
+    }
+    function activeApprovals(approvals) {
+      return approvals.filter((item) => state.kind === "bot" ? item.botId === state.selectedId && !item.groupId : item.groupId === state.selectedId);
+    }
+    async function refreshApprovals() {
+      try {
+        const result = await api("/api/approvals"); const host = $("approvalList"); host.replaceChildren();
+        for (const item of activeApprovals(result.approvals || [])) {
+          const card = document.createElement("div"); card.className = "approval";
+          const top = document.createElement("div"); top.className = "approval-top";
+          const title = document.createElement("div"); title.className = "approval-title"; title.textContent = "需要你决定一项操作";
+          const actions = document.createElement("div"); actions.className = "approval-actions";
+          for (const [decision, label] of [["accept", "批准"], ["decline", "拒绝"]]) {
+            const button = document.createElement("button"); button.type = "button"; button.textContent = label; if (decision === "accept") button.className = "accept";
+            button.addEventListener("click", () => decide(item.requestId, decision, button)); actions.append(button);
+          }
+          top.append(title, actions); const summary = document.createElement("div"); summary.className = "approval-summary"; summary.textContent = item.summary || item.method;
+          card.append(top, summary);
+          if (item.details?.command || item.details?.files?.length) {
+            const detail = document.createElement("div"); detail.className = "meta";
+            detail.textContent = item.details.command || item.details.files.join(", "); card.append(detail);
+          }
+          host.append(card);
+        }
+      } catch (error) { notice(error.message, true); }
+    }
+    async function decide(requestId, decision, button) {
+      button.disabled = true;
+      try {
+        const result = await api("/api/approval", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId, decision }) });
+        if (result.status === "pending") notice("还有一项操作等待你的决定。"); else notice(decision === "accept" ? "已批准，Bot 已继续处理。" : "已拒绝，Bot 已继续处理。");
+        await refreshApprovals(); await loadMessages();
+      } catch (error) { notice(error.message, true); button.disabled = false; }
+    }
+    async function sendMessage(event) {
+      event.preventDefault(); const entry = selected(); const input = $("messageInput"); const message = input.value.trim();
+      if (!entry || !message || state.sending) return;
+      state.sending = true; $("sendButton").disabled = true; input.disabled = true;
+      state.messages.push({ id: `local-${Date.now()}`, role: "user", content: message, createdAt: new Date().toISOString() }); renderMessages(); input.value = "";
+      try {
+        const path = state.kind === "bot" ? `/api/bots/${encodeURIComponent(entry.id)}/messages` : `/api/groups/${encodeURIComponent(entry.id)}/messages`;
+        const result = await api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message }) });
+        if (result.status === "pending") notice("消息已发送，等待你处理 Bot 的审批请求。");
+        else if (Array.isArray(result.errors) && result.errors.length) notice(`收到 ${result.replies?.length || 0} 条回复，另有 ${result.errors.length} 位 Bot 未完成。`, true);
+        else notice("消息已发送。");
+        await refreshState(); await loadMessages(); await refreshApprovals();
+      } catch (error) { notice(error.message, true); state.messages = state.messages.filter((item) => !String(item.id).startsWith("local-")); await loadMessages(); }
+      finally { state.sending = false; input.disabled = !selected(); $("sendButton").disabled = !selected(); input.focus(); }
+    }
+    $("botsTab").addEventListener("click", () => setKind("bot")); $("groupsTab").addEventListener("click", () => setKind("group")); $("composer").addEventListener("submit", sendMessage);
+    $("messageInput").addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); } });
+    void refreshState(); void refreshApprovals();
+    state.timer = setInterval(async () => { await refreshState(); await loadMessages(); await refreshApprovals(); }, 5000);
+  </script>
+</body>
+</html>

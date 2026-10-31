@@ -159,6 +159,60 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
       return { bots: state.bots.map(botSummary) };
     },
 
+    async readMessages({ botId, cursor, limit = 30 } = {}) {
+      assertSafeId(botId, "botId");
+      if (cursor !== undefined && cursor !== null && typeof cursor !== "string") {
+        throw new TypeError("cursor must be a string.");
+      }
+      const pageSize = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 100)) : 30;
+
+      return store.withLock(`thread:dm:${botId}`, async () => {
+        const bot = activeBot(await store.read(), botId);
+        if (!bot.dmThreadId) return { messages: [], nextCursor: null };
+
+        const page = await appServer.listThreadTurns({
+          threadId: bot.dmThreadId,
+          cursor,
+          limit: pageSize,
+        });
+        const turns = Array.isArray(page?.data) ? page.data : [];
+        const messages = [...turns].reverse().flatMap((turn) => {
+          const items = Array.isArray(turn.items) ? turn.items : [];
+          return items.flatMap((item) => {
+            if (item.type === "agentMessage" && typeof item.text === "string" && item.text) {
+              return [{
+                id: item.id,
+                role: "bot",
+                botId,
+                speakerName: bot.name,
+                content: item.text,
+                createdAt: Number.isFinite(turn.startedAt) ? new Date(turn.startedAt * 1000).toISOString() : null,
+              }];
+            }
+            if (item.type === "userMessage") {
+              const content = Array.isArray(item.content)
+                ? item.content.map((part) => {
+                  if (typeof part?.text === "string") return part.text;
+                  if (part?.type?.toLowerCase?.().includes("image")) return "[图片]";
+                  if (part?.type?.toLowerCase?.().includes("audio")) return "[音频]";
+                  return "";
+                }).filter(Boolean).join("\n")
+                : typeof item.content === "string" ? item.content : "";
+              if (!content) return [];
+              return [{
+                id: item.id,
+                role: "user",
+                content,
+                createdAt: Number.isFinite(turn.startedAt) ? new Date(turn.startedAt * 1000).toISOString() : null,
+              }];
+            }
+            return [];
+          });
+        });
+        return { messages, nextCursor: page?.nextCursor ?? null };
+      });
+    },
+
     async createBot({ name, role = "协作助手", instructions = "", model = null, workspace } = {}) {
       const normalizedName = normalizeName(name);
       const normalizedRole = requiredText(role, "role", { allowEmpty: true });
