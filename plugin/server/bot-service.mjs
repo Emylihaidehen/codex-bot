@@ -73,6 +73,10 @@ function errorText(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+export function isUnmaterializedThreadError(error) {
+  return /not materialized yet|no rollout found for thread id/i.test(errorText(error));
+}
+
 function createOperationRunner({ store, approvalManager }) {
   return function runWithThreadLock(lockKey, operationArgs) {
     if (!approvalManager?.runOperation) {
@@ -120,12 +124,14 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
 
   const runWithThreadLock = createOperationRunner({ store, approvalManager });
 
-  async function ensureDmThread(botId) {
+  async function ensureDmThread(botId, { replaceThreadId } = {}) {
     return store.withLock(`bot:lifecycle:${botId}`, async () => {
       const state = await store.read();
       const bot = activeBot(state, botId);
       const workspace = await canonicalWorkspace(bot.workspace, { create: bot.id === "chief" });
-      if (bot.dmThreadId) return bot.dmThreadId;
+      if (bot.dmThreadId && (!replaceThreadId || bot.dmThreadId !== replaceThreadId)) {
+        return { threadId: bot.dmThreadId, created: false };
+      }
 
       await appServer.start();
       const options = {
@@ -142,15 +148,26 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
       await store.update((draft) => {
         const current = draft.bots.find((entry) => entry.id === botId);
         if (!current) throw new Error(`Bot ${botId} was archived while its thread was starting.`);
-        if (current.dmThreadId && current.dmThreadId !== threadId) {
-          throw new Error(`Bot ${botId} already has a different private thread.`);
+        if (current.dmThreadId !== bot.dmThreadId) {
+          throw new Error(`Bot ${botId} private thread changed while its thread was starting.`);
         }
         current.workspace = workspace;
         current.dmThreadId = threadId;
         current.updatedAt = new Date().toISOString();
       });
-      return threadId;
+      return { threadId, created: true };
     });
+  }
+
+  async function resumeDmThread(bot, threadId, workspace) {
+    const resumed = await appServer.resumeThread({
+      threadId,
+      cwd: workspace,
+      model: bot.model ?? null,
+      developerInstructions: buildDeveloperInstructions(bot),
+    });
+    const resumedId = typeof resumed === "string" ? resumed : resumed?.threadId;
+    if (resumedId && resumedId !== threadId) throw new Error("Codex resumed an unexpected private thread.");
   }
 
   return Object.freeze({
@@ -170,11 +187,19 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
         const bot = activeBot(await store.read(), botId);
         if (!bot.dmThreadId) return { messages: [], nextCursor: null };
 
-        const page = await appServer.listThreadTurns({
-          threadId: bot.dmThreadId,
-          cursor,
-          limit: pageSize,
-        });
+        let page;
+        try {
+          const workspace = await canonicalWorkspace(bot.workspace);
+          await resumeDmThread(bot, bot.dmThreadId, workspace);
+          page = await appServer.listThreadTurns({
+            threadId: bot.dmThreadId,
+            cursor,
+            limit: pageSize,
+          });
+        } catch (error) {
+          if (isUnmaterializedThreadError(error)) return { messages: [], nextCursor: null };
+          throw error;
+        }
         const turns = Array.isArray(page?.data) ? page.data : [];
         const messages = [...turns].reverse().flatMap((turn) => {
           const items = Array.isArray(turn.items) ? turn.items : [];
@@ -244,17 +269,7 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
         });
       });
 
-      try {
-        const threadId = await ensureDmThread(id);
-        const created = activeBot(await store.read(), id);
-        return { bot: botSummary(created), threadId };
-      } catch (error) {
-        return {
-          bot: botSummary(activeBot(await store.read(), id)),
-          threadReady: false,
-          warning: `Bot was created but its Codex thread could not be started: ${errorText(error)}`,
-        };
-      }
+      return { bot: botSummary(activeBot(await store.read(), id)) };
     },
 
     async updateBot({ botId, ...patch } = {}) {
@@ -334,26 +349,30 @@ export function createBotService({ store, paths = store?.paths, appServer, appro
     async sendMessage({ botId, message } = {}) {
       assertSafeId(botId, "botId");
       if (typeof message !== "string" || message.trim() === "") throw new TypeError("message must be non-empty text.");
-      const threadId = await ensureDmThread(botId);
+      const session = await ensureDmThread(botId);
       const lockKey = `thread:dm:${botId}`;
 
       return runWithThreadLock(lockKey, {
         kind: "bot_message",
-        context: { botId, threadId },
+        context: { botId, threadId: session.threadId },
         execute: async ({ onApprovalRequest } = {}) => {
           const bot = activeBot(await store.read(), botId);
           const workspace = await canonicalWorkspace(bot.workspace);
           await appServer.start();
-          const resumed = await appServer.resumeThread({
-            threadId,
-            cwd: workspace,
-            model: bot.model ?? null,
-            developerInstructions: buildDeveloperInstructions(bot),
-          });
-          const resumedId = typeof resumed === "string" ? resumed : resumed?.threadId;
-          if (resumedId && resumedId !== threadId) throw new Error("Codex resumed an unexpected private thread.");
+          let currentSession = session;
+          if (!currentSession.created) {
+            try {
+              await resumeDmThread(bot, currentSession.threadId, workspace);
+            } catch (error) {
+              if (!isUnmaterializedThreadError(error)) throw error;
+              currentSession = await ensureDmThread(botId, { replaceThreadId: currentSession.threadId });
+              if (!currentSession.created) {
+                await resumeDmThread(bot, currentSession.threadId, workspace);
+              }
+            }
+          }
           const result = await appServer.runTurn({
-            threadId,
+            threadId: currentSession.threadId,
             cwd: workspace,
             input: [{ type: "text", text: message }],
             onApprovalRequest,

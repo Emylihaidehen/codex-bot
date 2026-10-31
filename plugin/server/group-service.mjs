@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
-import { buildDeveloperInstructions } from "./bot-service.mjs";
+import { buildDeveloperInstructions, isUnmaterializedThreadError } from "./bot-service.mjs";
 
 const MAX_REPLIES = 6;
 const MENTION_WORD = /[\p{L}\p{N}_-]/u;
@@ -131,13 +131,17 @@ export function createGroupService({ store, paths, appServer, approvalManager })
     const cwd = await validWorkspace(current);
     const existingId = current.groupThreadIds?.[groupId];
     if (existingId) {
-      await appServer.resumeThread({
-        threadId: existingId,
-        cwd,
-        model: current.model ?? null,
-        developerInstructions: buildDeveloperInstructions(current),
-      });
-      return existingId;
+      try {
+        await appServer.resumeThread({
+          threadId: existingId,
+          cwd,
+          model: current.model ?? null,
+          developerInstructions: buildDeveloperInstructions(current),
+        });
+        return existingId;
+      } catch (error) {
+        if (!isUnmaterializedThreadError(error)) throw error;
+      }
     }
 
     const started = await appServer.startThread({
@@ -261,12 +265,6 @@ export function createGroupService({ store, paths, appServer, approvalManager })
                     throw new Error("The Bot's group thread changed before the turn started.");
                   }
                   const cwd = await validWorkspace(latestBot);
-                  await appServer.resumeThread({
-                    threadId,
-                    cwd,
-                    model: latestBot.model ?? null,
-                    developerInstructions: buildDeveloperInstructions(latestBot),
-                  });
                   const inputText = groupPrompt(transcriptGroup, latestBot, transcriptGroup.messages, userMessage.id);
                   const result = await appServer.runTurn({
                     threadId,
