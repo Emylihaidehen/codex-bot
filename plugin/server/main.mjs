@@ -27,7 +27,7 @@ export function createRuntime({ input = process.stdin, output = process.stdout, 
   const memory = createMemoryService({ paths, store });
   const dashboard = createDashboardServer({ store, bots, groups, approvals });
   const registry = createToolRegistry();
-  if (managementOnly) registerCodexBotManagementTools(registry, { bots });
+  if (managementOnly) registerCodexBotManagementTools(registry, { bots, groups });
   else registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard });
   const mcpServer = createMcpServer({ toolRegistry: registry, log });
   let transport;

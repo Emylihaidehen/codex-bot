@@ -93,7 +93,9 @@ function objectSchema(properties = {}, required = [], constraints = {}) {
 const stringSchema = { type: "string" };
 const nonEmptyString = { type: "string", minLength: 1 };
 
-function botManagementTools(bots) {
+function botManagementTools(bots, groups) {
+  const botId = { type: "string", minLength: 1 };
+  const groupId = { type: "string", minLength: 1 };
   return [
     {
       name: "bot_list",
@@ -119,6 +121,33 @@ function botManagementTools(bots) {
       inputSchema: objectSchema({ botId: { type: "string", minLength: 1 } }, ["botId"]),
       handler: (args) => bots.archiveBot(args),
     },
+    {
+      name: "group_list",
+      description: "查看 Bot 团队群组；可选读取最近的公开群聊记录。",
+      inputSchema: objectSchema({
+        groupId,
+        includeMessages: { type: "boolean" },
+        limit: { type: "integer", minimum: 1, maximum: 200 },
+      }),
+      handler: (args) => groups.listGroups(args),
+    },
+    {
+      name: "group_create",
+      description: "创建 Bot 团队群组并指定成员、管理员和回复顺序。",
+      inputSchema: objectSchema({
+        name: nonEmptyString,
+        memberBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
+        adminBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
+        replyMode: { type: "string", enum: ["admin_priority", "all_sequential"] },
+      }, ["name", "memberBotIds", "adminBotIds", "replyMode"]),
+      handler: (args) => groups.createGroup(args),
+    },
+    {
+      name: "group_send_message",
+      description: "向团队群组发送一条公开任务并收集最多 6 条 Bot 回复；可用 @名称 指定成员。",
+      inputSchema: objectSchema({ groupId, message: nonEmptyString }, ["groupId", "message"]),
+      handler: (args) => groups.sendMessage(args),
+    },
   ];
 }
 
@@ -127,14 +156,14 @@ function registerTools(registry, tools) {
   return tools.map(({ name }) => name);
 }
 
-export function registerCodexBotManagementTools(registry, { bots } = {}) {
+export function registerCodexBotManagementTools(registry, { bots, groups } = {}) {
   if (!registry || typeof registry.registerTool !== "function") {
     throw new TypeError("A tool registry is required.");
   }
-  if (!bots?.listBots || !bots?.createBot || !bots?.archiveBot) {
-    throw new TypeError("Bot list, create, and archive services are required.");
+  if (!bots?.listBots || !bots?.createBot || !bots?.archiveBot || !groups?.listGroups || !groups?.createGroup || !groups?.sendMessage) {
+    throw new TypeError("Bot and group management services are required.");
   }
-  return registerTools(registry, botManagementTools(bots));
+  return registerTools(registry, botManagementTools(bots, groups));
 }
 
 export function registerCodexBotTools(registry, { bots, groups, memory, approvals, dashboard } = {}) {
@@ -146,7 +175,6 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
   }
 
   const botId = { type: "string", minLength: 1 };
-  const groupId = { type: "string", minLength: 1 };
   const tools = [
     {
       name: "dashboard_open",
@@ -180,33 +208,6 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
       description: "向指定 Bot 的持久私聊线程发送一条消息。",
       inputSchema: objectSchema({ botId, message: nonEmptyString }, ["botId", "message"]),
       handler: (args) => bots.sendMessage(args),
-    },
-    {
-      name: "group_list",
-      description: "查看 Bot 群组；可选读取最近的群聊公开记录。",
-      inputSchema: objectSchema({
-        groupId,
-        includeMessages: { type: "boolean" },
-        limit: { type: "integer", minimum: 1, maximum: 200 },
-      }),
-      handler: (args) => groups.listGroups(args),
-    },
-    {
-      name: "group_create",
-      description: "创建群聊并指定成员、管理员和回复顺序。",
-      inputSchema: objectSchema({
-        name: nonEmptyString,
-        memberBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
-        adminBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
-        replyMode: { type: "string", enum: ["admin_priority", "all_sequential"] },
-      }, ["name", "memberBotIds", "adminBotIds", "replyMode"]),
-      handler: (args) => groups.createGroup(args),
-    },
-    {
-      name: "group_send_message",
-      description: "向群组发送一条公开消息并收集最多 6 条 Bot 回复；@名称可限定回复对象。",
-      inputSchema: objectSchema({ groupId, message: nonEmptyString }, ["groupId", "message"]),
-      handler: (args) => groups.sendMessage(args),
     },
     {
       name: "memory_read",
@@ -255,5 +256,5 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
     },
   ];
 
-  return registerTools(registry, [...botManagementTools(bots), ...tools]);
+  return registerTools(registry, [...botManagementTools(bots, groups), ...tools]);
 }
