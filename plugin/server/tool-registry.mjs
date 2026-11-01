@@ -133,12 +133,13 @@ function botManagementTools(bots, groups) {
     },
     {
       name: "group_create",
-      description: "创建 Bot 团队群组并指定成员、管理员和回复顺序。",
+      description: "创建 Bot 团队群组并指定成员、管理员和回复模式；仅用户明确选择时用 all_parallel（默认并发2，可设3），旧模式仍串行。",
       inputSchema: objectSchema({
         name: nonEmptyString,
         memberBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
         adminBotIds: { type: "array", items: botId, minItems: 1, uniqueItems: true },
-        replyMode: { type: "string", enum: ["admin_priority", "all_sequential"] },
+        replyMode: { type: "string", enum: ["admin_priority", "all_sequential", "all_parallel"] },
+        maxConcurrency: { type: "integer", enum: [2, 3], description: "仅 all_parallel 可用；省略默认2。其他模式不可传。" },
       }, ["name", "memberBotIds", "adminBotIds", "replyMode"]),
       handler: (args) => groups.createGroup(args),
     },

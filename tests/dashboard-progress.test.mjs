@@ -240,3 +240,88 @@ test('navigation aborts old request, returning to same group permits a fresh req
   await Promise.all([current, repeated]);
   assert.ok(textTree(host).includes('本轮处理已结束'));
 });
+
+function parallelOperation(extra = {}) {
+  return operation({ progress: {
+    ...operation().progress, executionMode: 'all_parallel', maxConcurrency: 2,
+    runningBotIds: ['bot-1', 'bot-2'], currentBotId: null, queuedBotIds: ['unknown-bot'],
+  }, ...extra });
+}
+
+test('bounded parallel mode shows two running members and queued work without sequential implication', async () => {
+  const { context, host, requests } = harness(() => ({ operations: [parallelOperation()] }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  const text = textTree(host);
+  for (const part of ['处理中（有界并行）', '有界并行（上限 2）', '运行成员：甲、乙', '待执行：unknown-bot']) assert.ok(text.includes(part), part);
+  for (const part of ['依次', '→', '当前成员：', '%']) assert.ok(!text.includes(part), part);
+  assert.ok(requests.every(({ options }) => options.method === undefined));
+});
+
+test('one parallel approval does not imply that all other members have stopped', async () => {
+  const { context, host } = harness(() => ({ operations: [parallelOperation({ status: 'pending' })] }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  const text = textTree(host);
+  assert.ok(text.includes('存在待用户审批（其他成员可能仍运行）'));
+  assert.ok(text.includes('运行成员：甲、乙'));
+  assert.ok(text.includes('待执行：unknown-bot'));
+  assert.ok(!text.includes('成员依次执行'));
+});
+
+test('parallel terminal status hides stale running and queued members while retaining failure counts', async () => {
+  const item = parallelOperation();
+  item.progress.failedBotIds = ['bot-2'];
+  item.progress.completedBotIds = ['bot-1'];
+  const { context, host } = harness(() => ({ operations: [{ ...item, status: 'completed' }, { ...item, status: 'failed' }] }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  assert.equal(host.children.length, 2);
+  for (const card of host.children) {
+    const text = textTree(card);
+    assert.ok(text.includes('运行成员：无'));
+    assert.ok(text.includes('待执行：无（本轮已结束）'));
+    assert.ok(text.includes('已完成：1 位 · 失败：1 位'));
+    assert.ok(!text.includes('甲'));
+    assert.ok(!text.includes('乙'));
+    assert.ok(!text.includes('unknown-bot'));
+    assert.ok(!text.includes('阶段：成员处理中'));
+  }
+});
+
+test('sequential and admin modes retain sequential labels and legacy data remains compatible', async () => {
+  const base = operation();
+  const { context, host } = harness(() => ({ operations: [base,
+    { ...base, progress: { ...base.progress, executionMode: 'all_sequential', maxConcurrency: 1, runningBotIds: ['bot-1'] } },
+    { ...base, progress: { ...base.progress, executionMode: 'admin_priority', maxConcurrency: 1, runningBotIds: ['bot-1'] } },
+  ] }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  for (const card of host.children) {
+    const text = textTree(card);
+    assert.ok(text.includes('成员依次执行'));
+    assert.ok(text.includes('当前成员：甲'));
+    assert.ok(text.includes('待执行（依次）：乙 → unknown-bot'));
+    assert.ok(!text.includes('有界并行'));
+  }
+  assert.ok(textTree(host.children[2]).includes('管理员优先'));
+});
+
+test('parallel labels and limit use fixed allowlists and never expose raw results or object fields', async () => {
+  const item = parallelOperation({ result: 'PRIVATE_RESULT', error: 'PRIVATE_ERROR', args: 'PRIVATE_ARGS' });
+  item.progress.maxConcurrency = 'SECRET_LIMIT';
+  item.progress.runningBotIds.push({ secret: 'SECRET_RUNNING_OBJECT' });
+  item.progress.raw = 'SECRET_RAW';
+  const { context, host } = harness(() => ({ operations: [item, { ...item, progress: { ...item.progress, executionMode: 'SECRET_MODE' } }] }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  const text = textTree(host);
+  assert.ok(text.includes('有界并行（上限 未知）'));
+  assert.ok(!text.includes('PRIVATE_'));
+  assert.ok(!text.includes('SECRET_'));
+  assert.ok(textTree(host.children[1]).includes('成员依次执行'));
+});
+
+test('valid bounded concurrency values are shown exactly without coercion', async () => {
+  const base = parallelOperation();
+  const { context, host } = harness(() => ({ operations: [1, 2, 3].map(maxConcurrency => ({
+    ...base, progress: { ...base.progress, maxConcurrency },
+  })) }));
+  await vm.runInContext('refreshGroupProgress()', context);
+  for (let index = 0; index < 3; index++) assert.ok(textTree(host.children[index]).includes(`上限 ${index + 1}`));
+});

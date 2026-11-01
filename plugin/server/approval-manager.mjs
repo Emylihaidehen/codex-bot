@@ -150,10 +150,12 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
     const next = { ...previous };
     if (["starting", "waiting", "preparing", "running", "finished"].includes(update.stage)) next.stage = update.stage;
     if (update.currentBotId === null || typeof update.currentBotId === "string") next.currentBotId = update.currentBotId;
-    for (const key of ["queuedBotIds", "completedBotIds", "failedBotIds"]) {
+    for (const key of ["queuedBotIds", "completedBotIds", "failedBotIds", "runningBotIds"]) {
       if (Array.isArray(update[key])) next[key] = update[key].filter((id) => typeof id === "string").slice(0, 6);
     }
     if (["starting", "waiting", "preparing", "running", "command", "file_change", "tool", "reply", "member_completed", "member_failed", "finished"].includes(update.lastActivity)) next.lastActivity = update.lastActivity;
+    if (["all_parallel", "all_sequential", "admin_priority"].includes(update.executionMode)) next.executionMode = update.executionMode;
+    if ([1, 2, 3].includes(update.maxConcurrency)) next.maxConcurrency = update.maxConcurrency;
     next.updatedAt = new Date(now()).toISOString();
     operation.progress = next;
   }
@@ -253,6 +255,7 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
         requestIds: new Set(),
         changed: deferred(),
         finished: deferred(),
+        controller: new AbortController(),
         done: false,
         result: undefined,
         error: undefined,
@@ -260,7 +263,10 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
       operations.set(operation.id, operation);
 
       operation.promise = Promise.resolve()
-        .then(() => execute({ onApprovalRequest: (request) => recordApproval(operation, request), onProgress: (update) => updateProgress(operation, update) }))
+        .then(() => {
+          operation.controller.signal.throwIfAborted();
+          return execute({ onApprovalRequest: (request) => recordApproval(operation, request), onProgress: (update) => updateProgress(operation, update), signal: operation.controller.signal });
+        })
         .then(
           (result) => {
             if (operation.done) return;
@@ -385,6 +391,7 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
         operation.done = true;
         operation.completedAt = now();
         operation.error = new Error(reason);
+        operation.controller.abort(operation.error);
         operation.finished.resolve();
         signal(operation);
         removeOperationApprovals(operation);

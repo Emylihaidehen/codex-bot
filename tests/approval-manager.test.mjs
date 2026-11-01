@@ -286,3 +286,25 @@ test('early decision acknowledgement does not release the private-thread lifecyc
   assert.equal(held.has('thread:dm:member'), false);
   assert.equal(manager.getOperation({ operationId: initial.operationId }).status, 'completed');
 });
+
+test('close aborts active operation signals and blocks not-yet-started execution', async () => {
+  const manager = createApprovalManager({ appServer: { respondToApproval: async () => {} } });
+  let executed = 0;
+  const queued = manager.runOperation({ kind: 'test', execute: async () => { executed++; } });
+  manager.close('shutdown');
+  await assert.rejects(queued, /shutdown/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(executed, 0);
+  const activeManager = createApprovalManager({ appServer: { respondToApproval: async () => {} } });
+  let activeSignal;
+  const task = activeManager.runOperation({ kind: 'test', execute: async ({ signal }) => {
+    activeSignal = signal;
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+    signal.throwIfAborted();
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(activeSignal.aborted, false);
+  activeManager.close('stopped');
+  await assert.rejects(task, /stopped/);
+  assert.equal(activeSignal.aborted, true);
+});

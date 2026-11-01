@@ -204,17 +204,30 @@
         const card = document.createElement("article"); card.className = "progress-card";
         const progress = operation.progress;
         const terminal = operation.status === "completed" || operation.status === "failed";
+        const parallel = progress?.executionMode === "all_parallel";
         let status = progressLabel(PROGRESS_STATUS, operation.status, "状态未知");
+        if (parallel && operation.status === "running") status = "处理中（有界并行）";
+        if (parallel && operation.status === "pending") status = "存在待用户审批（其他成员可能仍运行）";
         if (operation.status === "completed" && progressIds(progress?.failedBotIds).length) {
           status = progressIds(progress?.completedBotIds).length ? "本轮已结束（部分成员失败）" : "本轮已结束（所有成员失败）";
         }
         addLine(card, `任务 ${index + 1} · ${status}`, true);
         if (progress && typeof progress === "object") {
+          if (parallel) {
+            const limit = [1, 2, 3].includes(progress.maxConcurrency) ? progress.maxConcurrency : "未知";
+            addLine(card, `执行模式：有界并行（上限 ${limit}）`);
+          } else if (progress.executionMode === "admin_priority") addLine(card, "执行模式：管理员优先，成员依次执行");
           if (!terminal && operation.status !== "pending") addLine(card, `阶段：${progressLabel(PROGRESS_STAGE, progress.stage, "未知")}`);
           const current = !terminal && typeof progress.currentBotId === "string" ? progressBotName(progress.currentBotId) : "无";
           const queued = progressIds(progress.queuedBotIds);
-          addLine(card, `当前成员：${current}`);
-          addLine(card, terminal ? "待执行：无（本轮已结束）" : `待执行（依次）：${queued.length ? queued.map(progressBotName).join(" → ") : "无"}`);
+          if (parallel) {
+            const running = terminal ? [] : progressIds(progress.runningBotIds);
+            addLine(card, `运行成员：${running.length ? running.map(progressBotName).join("、") : "无"}`);
+            addLine(card, terminal ? "待执行：无（本轮已结束）" : `待执行：${queued.length ? queued.map(progressBotName).join("、") : "无"}`);
+          } else {
+            addLine(card, `当前成员：${current}`);
+            addLine(card, terminal ? "待执行：无（本轮已结束）" : `待执行（依次）：${queued.length ? queued.map(progressBotName).join(" → ") : "无"}`);
+          }
           addLine(card, `已完成：${progressIds(progress.completedBotIds).length} 位 · 失败：${progressIds(progress.failedBotIds).length} 位`);
           addLine(card, `最近活动：${progressLabel(PROGRESS_ACTIVITY, progress.lastActivity, "未知")}`);
           const time = typeof progress.updatedAt === "string" ? new Date(progress.updatedAt) : null;
