@@ -4,9 +4,9 @@ import { request } from 'node:http';
 import { createDashboardServer } from '../plugin/server/dashboard-server.mjs';
 import { createApprovalManager } from '../plugin/server/approval-manager.mjs';
 
-async function fixture(t, approvals) {
+async function fixture(t, approvals, state = { bots: [], groups: [] }) {
   const server = createDashboardServer({
-    store: { read: async () => ({ bots: [], groups: [] }) },
+    store: { read: async () => state },
     bots: { sendMessage: async () => {}, readMessages: async () => ({ messages: [] }) },
     groups: { sendMessage: async () => {} }, approvals,
   });
@@ -85,4 +85,26 @@ test('operation polling is authenticated, context-specific, read-only and return
   assert.equal(JSON.stringify(snapshot).includes('private result'), false);
   assert.equal((await fetch(new URL('api/operations/not-existing', url), { headers })).status, 404);
   assert.equal((await fetch(new URL(`api/operations/${group.operationId}`, url), { method: 'POST', headers, body: '{}' })).status, 404);
+});
+
+
+test('group progress discovery is authenticated, read-only and strictly group-scoped', async t => {
+  const manager = createApprovalManager({ appServer: { respondToApproval: async () => assert.fail('no decisions') } });
+  t.after(() => manager.close());
+  await manager.runOperation({ kind: 'group_message', context: { groupId: 'g' }, execute: async ({ onProgress }) => {
+    onProgress({ stage: 'finished', lastActivity: 'finished' }); return { text: 'sensitive result' };
+  } });
+  await manager.runOperation({ kind: 'bot_message', context: { botId: 'private' }, execute: async () => 'private result' });
+  const { url, headers } = await fixture(t, manager, { bots: [], groups: [{ id: 'g' }, { id: 'other' }] });
+  const endpoint = new URL('api/groups/g/operations', url);
+  assert.equal((await fetch(endpoint)).status, 401);
+  assert.equal((await fetch(endpoint, { headers: { ...headers, Origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await fetch(endpoint, { headers, method: 'POST', body: '{}' })).status, 404);
+  const data = await (await fetch(endpoint, { headers })).json();
+  assert.equal(data.operations.length, 1);
+  assert.equal(data.operations[0].groupId, 'g');
+  assert.equal(data.operations[0].status, 'completed');
+  assert.equal(/sensitive|private|result/.test(JSON.stringify(data)), false);
+  assert.deepEqual(await (await fetch(new URL('api/groups/other/operations', url), { headers })).json(), { operations: [] });
+  assert.equal((await fetch(new URL('api/groups/missing/operations', url), { headers })).status, 404);
 });

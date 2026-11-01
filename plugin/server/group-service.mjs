@@ -217,8 +217,10 @@ export function createGroupService({ store, paths, appServer, approvalManager })
       return approvalManager.runOperation({
         kind: "group_message",
         context: { groupId },
-        execute: async ({ onApprovalRequest }) => {
+        execute: async ({ onApprovalRequest, onProgress = () => {} }) => {
+          onProgress({ stage: "starting", currentBotId: null, queuedBotIds: [], completedBotIds: [], failedBotIds: [], lastActivity: "starting" });
           await appServer.start();
+          onProgress({ stage: "waiting", lastActivity: "waiting" });
           return store.withLock(`group:${groupId}`, async () => {
             let state = await store.read();
             let group = state.groups.find((candidate) => candidate.id === groupId);
@@ -230,6 +232,9 @@ export function createGroupService({ store, paths, appServer, approvalManager })
             const targets = orderedTargets(group, activeBots, text);
             if (targets.length === 0) throw new Error("No active group members are available to reply.");
 
+            onProgress({ queuedBotIds: targets.map((bot) => bot.id) });
+            const completedBotIds = [];
+            const failedBotIds = [];
             const userMessage = {
               id: randomUUID(),
               role: "user",
@@ -244,7 +249,8 @@ export function createGroupService({ store, paths, appServer, approvalManager })
 
             const replies = [];
             const errors = [];
-            for (const selectedBot of targets) {
+            for (const [index, selectedBot] of targets.entries()) {
+              onProgress({ stage: "preparing", currentBotId: selectedBot.id, queuedBotIds: targets.slice(index + 1).map((bot) => bot.id), lastActivity: "preparing" });
               const threadLockKey = `thread:group:${selectedBot.id}:${groupId}`;
               const lifecycleLockKey = `bot:lifecycle:${selectedBot.id}`;
               try {
@@ -266,10 +272,12 @@ export function createGroupService({ store, paths, appServer, approvalManager })
                   }
                   const cwd = await validWorkspace(latestBot);
                   const inputText = groupPrompt(transcriptGroup, latestBot, transcriptGroup.messages, userMessage.id);
+                  onProgress({ stage: "running", lastActivity: "running" });
                   const result = await appServer.runTurn({
                     threadId,
                     cwd,
                     input: [{ type: "text", text: inputText }],
+                    onActivity: (lastActivity) => onProgress({ lastActivity }),
                     onApprovalRequest: (request) => onApprovalRequest({ ...request, botId: latestBot.id, groupId }),
                   });
                   if (result.status !== "completed") {
@@ -296,7 +304,11 @@ export function createGroupService({ store, paths, appServer, approvalManager })
                   return botReply;
                 });
                 replies.push(reply);
+                completedBotIds.push(selectedBot.id);
+                onProgress({ currentBotId: null, completedBotIds, lastActivity: "member_completed" });
               } catch (error) {
+                failedBotIds.push(selectedBot.id);
+                onProgress({ currentBotId: null, failedBotIds, lastActivity: "member_failed" });
                 errors.push({
                   botId: selectedBot.id,
                   name: selectedBot.name,
@@ -305,6 +317,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
               }
             }
 
+            onProgress({ stage: "finished", currentBotId: null, queuedBotIds: [], lastActivity: "finished" });
             const finalState = await store.read();
             const finalGroup = finalState.groups.find((candidate) => candidate.id === groupId);
             return {

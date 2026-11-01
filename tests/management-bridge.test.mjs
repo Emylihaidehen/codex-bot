@@ -196,6 +196,13 @@ test('real group service approvals reach the real parent Dashboard through the m
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
   const pending = unpack(await proxy.groups.sendMessage({ groupId: 'group-test', message: 'Do the delegated task.' }));
   assert.equal(pending.status, 'pending');
+  const progressUrl = new URL('api/groups/group-test/operations', url);
+  const discovered = await (await fetch(progressUrl, { headers })).json();
+  assert.equal(discovered.operations.length, 1);
+  assert.equal(discovered.operations[0].status, 'pending');
+  assert.equal(discovered.operations[0].progress.currentBotId, 'member');
+  assert.deepEqual(discovered.operations[0].progress.queuedBotIds, []);
+  assert.equal('approvals' in discovered.operations[0], false);
   const visible = await (await fetch(new URL('api/approvals', url), { headers })).json();
   assert.equal(visible.approvals.length, 1);
   assert.equal(visible.approvals[0].requestId, pending.approvals[0].requestId);
@@ -210,6 +217,10 @@ test('real group service approvals reach the real parent Dashboard through the m
   const completed = await (await fetch(new URL(`api/operations/${acknowledged.operationId}`, url), { headers })).json();
   assert.equal(completed.status, 'completed');
   assert.equal(completed.result.replies.length, 1);
+  const finalProgress = await (await fetch(progressUrl, { headers })).json();
+  assert.equal(finalProgress.operations[0].status, 'completed');
+  assert.deepEqual(finalProgress.operations[0].progress.completedBotIds, ['member']);
+  assert.equal('result' in finalProgress.operations[0], false);
   assert.deepEqual(calls, [{ requestId: 81, method: 'item/commandExecution/requestApproval', response: { decision: 'decline' } }]);
   assert.equal(state.groups[0].messages.length, 2);
   assert.equal(approvals.listPending().length, 0);

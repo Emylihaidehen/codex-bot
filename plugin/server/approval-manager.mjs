@@ -134,12 +134,28 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
       groupId: operation.context.groupId,
       status: operation.done ? (operation.error ? "failed" : "completed") : approvals.length ? "pending" : "running",
     };
+    if (operation.progress) snapshot.progress = operation.progress;
     if (approvals.length) snapshot.approvals = approvals;
     if (operation.done) {
       if (operation.error) snapshot.error = operation.error.message;
       else snapshot.result = operation.result;
     }
     return structuredClone(snapshot);
+  }
+
+  // Presentation is an allowlisted projection, never upstream payloads or task results.
+  function updateProgress(operation, update = {}) {
+    if (operation.done || closed) return;
+    const previous = operation.progress ?? {};
+    const next = { ...previous };
+    if (["starting", "waiting", "preparing", "running", "finished"].includes(update.stage)) next.stage = update.stage;
+    if (update.currentBotId === null || typeof update.currentBotId === "string") next.currentBotId = update.currentBotId;
+    for (const key of ["queuedBotIds", "completedBotIds", "failedBotIds"]) {
+      if (Array.isArray(update[key])) next[key] = update[key].filter((id) => typeof id === "string").slice(0, 6);
+    }
+    if (["starting", "waiting", "preparing", "running", "command", "file_change", "tool", "reply", "member_completed", "member_failed", "finished"].includes(update.lastActivity)) next.lastActivity = update.lastActivity;
+    next.updatedAt = new Date(now()).toISOString();
+    operation.progress = next;
   }
 
   function signal(operation) {
@@ -244,7 +260,7 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
       operations.set(operation.id, operation);
 
       operation.promise = Promise.resolve()
-        .then(() => execute({ onApprovalRequest: (request) => recordApproval(operation, request) }))
+        .then(() => execute({ onApprovalRequest: (request) => recordApproval(operation, request), onProgress: (update) => updateProgress(operation, update) }))
         .then(
           (result) => {
             if (operation.done) return;
@@ -290,6 +306,20 @@ export function createApprovalManager({ appServer, completedRetentionMs = 15 * 6
       return [...requests.values()]
         .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
         .map(publicApproval);
+    },
+
+    listGroupOperations({ groupId } = {}) {
+      if (typeof groupId !== "string" || !groupId) throw new TypeError("groupId is required.");
+      pruneCompleted();
+      return [...operations.values()]
+        .filter((operation) => operation.kind === "group_message" && operation.context.groupId === groupId)
+        .map((operation) => ({
+          operationId: operation.id,
+          kind: operation.kind,
+          groupId,
+          status: operation.done ? (operation.error ? "failed" : "completed") : operation.requestIds.size ? "pending" : "running",
+          ...(operation.progress ? { progress: structuredClone(operation.progress) } : {}),
+        }));
     },
 
     getOperation({ operationId } = {}) {

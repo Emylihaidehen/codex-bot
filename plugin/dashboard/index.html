@@ -13,6 +13,7 @@
     .composer-wrap{padding:12px 22px 18px;border-top:1px solid var(--line);background:var(--panel)}.composer{max-width:850px;margin:auto;border:1px solid #414753;background:var(--bg);border-radius:14px;padding:10px 11px 9px}.composer textarea{display:block;width:100%;resize:none;min-height:42px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);padding:4px 5px;line-height:1.5}.composer-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 3px 0;color:var(--muted);font-size:11px}.send{border:0;background:#7188eb;color:white;border-radius:8px;padding:7px 13px;cursor:pointer}.send:disabled{opacity:.5;cursor:wait}.notice{position:fixed;right:18px;bottom:16px;max-width:min(420px,calc(100vw - 36px));padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);box-shadow:0 6px 24px #0005;z-index:4}.notice.error{border-color:#904b51;color:#ffd1d1}.notice[hidden]{display:none}
     .list-search-wrap{padding:0 14px 10px}.list-search{height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--muted)}.list-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:12px}.list-search input::placeholder{color:var(--muted)}.list-search-wrap[hidden]{display:none}
     .message.pending .bubble{color:var(--muted);border-style:dashed}.delivery-status{font-size:10px;color:var(--muted)}.delivery-status.failed{color:var(--danger)}.quote,.retry{border:0;background:transparent;color:var(--accent);font-size:11px;padding:2px 4px;cursor:pointer}.retry{border:1px solid #8b4b52;border-radius:6px;background:#392329;padding:4px 8px}.quote:disabled,.retry:disabled{opacity:.5;cursor:wait}
+    .group-progress{padding:10px 22px;max-height:25vh;overflow:auto;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;flex:none}.group-progress[hidden]{display:none}.progress-card{max-width:850px;margin:0 auto 8px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}.progress-card:last-child{margin-bottom:0}.progress-line{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.progress-title{color:var(--text);font-weight:600}
     @media(max-width:680px){.shell{grid-template-columns:78px minmax(0,1fr)}.brand{padding:14px 0;justify-content:center}.brand .brand-copy,.list-head,.conv-copy,.count,.aside-foot{display:none}.switch{flex-direction:column;margin:0 5px 8px;padding:2px}.switch button{font-size:10px;padding:7px 0}.list-search-wrap{padding:0 5px 8px}.list-search{height:34px;gap:4px;padding:0 5px}.list-search input{font-size:10px}.list-search input::placeholder{color:transparent}.conversation-list{padding:0 8px}.conversation{justify-content:center;padding:8px}.avatar{width:38px;height:38px}.topbar{height:60px;padding:0 14px}.messages{padding:18px 12px}.message{max-width:94%}.composer-wrap{padding:10px}.approval-wrap{padding:0 10px}.approval-top{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
@@ -28,6 +29,7 @@
     </aside>
     <main>
       <header class="topbar"><div class="title-wrap"><h2 id="chatTitle">选择一个会话</h2><p id="chatSubtitle">私聊和群聊各自使用隔离的历史记录</p></div><div class="online">● 本机服务已连接</div></header>
+      <section class="group-progress" id="groupProgress" aria-label="群聊任务进度" aria-live="polite" hidden></section>
       <section class="approval-wrap" id="approvalList" aria-live="polite"></section>
       <section class="messages" id="messages" role="log" aria-live="polite"><div class="empty"><strong>欢迎使用 Codex-BOT</strong>从左侧选择一个 Bot 私聊或群组，查看历史并继续对话。</div></section>
       <div class="composer-wrap"><form class="composer" id="composer"><textarea id="messageInput" aria-label="消息" placeholder="选择会话后发送消息…" rows="2" disabled></textarea><div class="composer-foot"><span>Enter 发送 · Shift+Enter 换行</span><button class="send" id="sendButton" type="submit" disabled>发送</button></div></form></div>
@@ -37,7 +39,7 @@
   <script nonce="__CODEX_BOT_NONCE__">
     const TOKEN = "__CODEX_BOT_TOKEN__";
     const $ = (id) => document.getElementById(id);
-    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, botQuery: "", deliveries: new Map(), loadingKeys: new Set(), sendingKeys: new Set(), timer: null };
+    const state = { kind: "bot", bots: [], groups: [], selectedId: null, messages: [], nextCursor: null, botQuery: "", deliveries: new Map(), loadingKeys: new Set(), sendingKeys: new Set(), progressKey: null, progressFlight: null, timer: null };
 
     async function api(path, options = {}) {
       const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${TOKEN}`, ...(options.headers || {}) } });
@@ -158,6 +160,8 @@
     }
     async function loadOlder() { await loadMessages({ reset: false, keepPosition: true }); }
     async function refreshState() {
+      // Progress polling must not wait for an unrelated state/history request.
+      void refreshGroupProgress();
       try {
         const result = await api("/api/state"); state.bots = result.bots || []; state.groups = result.groups || [];
         const entries = state.kind === "bot" ? state.bots : state.groups;
@@ -165,13 +169,94 @@
         if (!entries.some((entry) => entry.id === state.selectedId)) {
           state.selectedId = entries[0]?.id || null; state.messages = []; state.nextCursor = null; selectionChanged = true;
         }
-        renderList(); if (state.selectedId && (selectionChanged || !state.messages.length)) await loadMessages();
-      } catch (error) { notice(error.message, true); }
+        renderList(); if (selectionChanged) void refreshGroupProgress(); if (state.selectedId && (selectionChanged || !state.messages.length)) await loadMessages();
+      } catch (error) {
+        notice(error.message, true);
+      }
     }
-    async function select(id) { state.selectedId = id; state.messages = []; state.nextCursor = null; renderList(); renderMessages(); await loadMessages(); await refreshApprovals(); }
+    async function select(id) { state.selectedId = id; state.messages = []; state.nextCursor = null; clearGroupProgress(); renderList(); renderMessages(); void refreshGroupProgress(); await loadMessages(); await refreshApprovals(); }
     function setKind(kind) {
-      if (state.kind === kind) return; state.kind = kind; state.selectedId = null; state.messages = []; state.nextCursor = null;
+      if (state.kind === kind) return; state.kind = kind; state.selectedId = null; state.messages = []; state.nextCursor = null; clearGroupProgress();
       $("botsTab").classList.toggle("active", kind === "bot"); $("groupsTab").classList.toggle("active", kind === "group"); renderList(); renderMessages(); void refreshState();
+    }
+    const PROGRESS_STATUS = Object.freeze({ running: "处理中（成员依次执行）", pending: "等待用户审批", completed: "本轮处理已结束", failed: "任务失败" });
+    const PROGRESS_STAGE = Object.freeze({ starting: "正在启动", waiting: "等待执行", preparing: "准备成员线程", running: "成员处理中", finished: "处理结束" });
+    const PROGRESS_ACTIVITY = Object.freeze({ starting: "启动任务", waiting: "等待执行", preparing: "准备成员线程", running: "成员开始处理", command: "命令执行活动", file_change: "文件变更活动", tool: "工具调用活动", reply: "回复活动", member_completed: "成员处理完成", member_failed: "成员处理失败", finished: "本轮处理结束" });
+    const progressLabel = (labels, value, fallback) => Object.hasOwn(labels, value) ? labels[value] : fallback;
+    const progressIds = (value) => Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
+    function progressBotName(id) { return state.bots.find((bot) => bot.id === id)?.name || id; }
+    function clearGroupProgress() {
+      state.progressKey = null;
+      const previous = state.progressFlight; state.progressFlight = null;
+      if (previous) { clearTimeout(previous.timer); previous.controller.abort(); }
+      const host = $("groupProgress"); host.replaceChildren(); host.hidden = true;
+    }
+    function renderGroupProgress(operations, message = "") {
+      const host = $("groupProgress"); host.replaceChildren(); host.hidden = false;
+      const addLine = (card, text, title = false) => {
+        const line = document.createElement("div"); line.className = title ? "progress-line progress-title" : "progress-line";
+        line.textContent = text; card.append(line);
+      };
+      if (message || !operations.length) {
+        addLine(host, message || "暂无可查询的群聊任务记录。"); return;
+      }
+      operations.forEach((operation, index) => {
+        const card = document.createElement("article"); card.className = "progress-card";
+        const progress = operation.progress;
+        const terminal = operation.status === "completed" || operation.status === "failed";
+        let status = progressLabel(PROGRESS_STATUS, operation.status, "状态未知");
+        if (operation.status === "completed" && progressIds(progress?.failedBotIds).length) {
+          status = progressIds(progress?.completedBotIds).length ? "本轮已结束（部分成员失败）" : "本轮已结束（所有成员失败）";
+        }
+        addLine(card, `任务 ${index + 1} · ${status}`, true);
+        if (progress && typeof progress === "object") {
+          if (!terminal && operation.status !== "pending") addLine(card, `阶段：${progressLabel(PROGRESS_STAGE, progress.stage, "未知")}`);
+          const current = !terminal && typeof progress.currentBotId === "string" ? progressBotName(progress.currentBotId) : "无";
+          const queued = progressIds(progress.queuedBotIds);
+          addLine(card, `当前成员：${current}`);
+          addLine(card, terminal ? "待执行：无（本轮已结束）" : `待执行（依次）：${queued.length ? queued.map(progressBotName).join(" → ") : "无"}`);
+          addLine(card, `已完成：${progressIds(progress.completedBotIds).length} 位 · 失败：${progressIds(progress.failedBotIds).length} 位`);
+          addLine(card, `最近活动：${progressLabel(PROGRESS_ACTIVITY, progress.lastActivity, "未知")}`);
+          const time = typeof progress.updatedAt === "string" ? new Date(progress.updatedAt) : null;
+          addLine(card, `最近活动时间：${time && Number.isFinite(time.valueOf()) ? time.toLocaleString("zh-CN") : "未知"}`);
+        } else addLine(card, terminal ? "没有成员进度记录。" : "暂未收到成员进度。");
+        host.append(card);
+      });
+    }
+    async function refreshGroupProgress() {
+      if (state.kind !== "group" || !state.selectedId) { clearGroupProgress(); return; }
+      const groupId = state.selectedId; const key = currentConversationKey();
+      if (state.progressKey !== key) { clearGroupProgress(); renderGroupProgress([], "正在读取群聊任务状态…"); }
+      state.progressKey = key;
+      // A slow read must survive subsequent five-second polls instead of being
+      // perpetually superseded. Navigation and the deadline cancel it explicitly.
+      if (state.progressFlight?.key === key) return state.progressFlight.promise;
+      const flight = { key, controller: new AbortController(), timer: null, onAbort: null, promise: null };
+      state.progressFlight = flight;
+      const cancelled = new Promise((_, reject) => {
+        flight.onAbort = () => reject(new Error("Progress request cancelled or timed out."));
+        flight.controller.signal.addEventListener("abort", flight.onAbort, { once: true });
+      });
+      flight.timer = setTimeout(() => flight.controller.abort(), 12000);
+      flight.promise = (async () => {
+        try {
+          const result = await Promise.race([
+            api(`/api/groups/${encodeURIComponent(groupId)}/operations`, { signal: flight.controller.signal }),
+            cancelled,
+          ]);
+          if (currentConversationKey() !== key || state.progressFlight !== flight) return;
+          const operations = Array.isArray(result.operations) ? result.operations.filter((operation) => operation && operation.kind === "group_message" && operation.groupId === groupId) : [];
+          renderGroupProgress(operations);
+        } catch {
+          if (currentConversationKey() !== key || state.progressFlight !== flight) return;
+          renderGroupProgress([], "无法获取群聊任务状态；之前的进度已清除。");
+        } finally {
+          clearTimeout(flight.timer);
+          flight.controller.signal.removeEventListener("abort", flight.onAbort);
+          if (state.progressFlight === flight) state.progressFlight = null;
+        }
+      })();
+      return flight.promise;
     }
     function activeApprovals(approvals) {
       return approvals.filter((item) => state.kind === "bot" ? item.botId === state.selectedId && !item.groupId : item.groupId === state.selectedId);

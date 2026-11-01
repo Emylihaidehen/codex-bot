@@ -123,7 +123,7 @@ export class CodexAppServer extends EventEmitter {
     return this.rpc.request("thread/turns/list", params);
   }
 
-  async runTurn({ threadId, input, cwd, onApprovalRequest } = {}) {
+  async runTurn({ threadId, input, cwd, onApprovalRequest, onActivity } = {}) {
     await this.start();
     if (!threadId) throw new TypeError("A threadId is required to start a Codex turn");
     if (typeof input !== "string" && !Array.isArray(input)) {
@@ -133,7 +133,7 @@ export class CodexAppServer extends EventEmitter {
       throw new Error(`A Codex turn is already running for thread ${threadId}`);
     }
 
-    const turn = createDeferredTurn(threadId, onApprovalRequest);
+    const turn = createDeferredTurn(threadId, onApprovalRequest, onActivity);
     this.activeTurns.set(threadId, turn);
     const params = {
       threadId,
@@ -290,6 +290,25 @@ export class CodexAppServer extends EventEmitter {
   #handleNotification(message) {
     const method = message.method;
     const params = message.params && typeof message.params === "object" ? message.params : {};
+    // Presentation activity is deliberately lossy: fixed labels only, never raw
+    // item data, reasoning, arguments, output, tool names, or callback errors.
+    const activeActivity = this.activeTurns.get(params.threadId);
+    const activityTurnId = method === "turn/started" ? params.turn?.id : params.turnId;
+    if (activeActivity && (!activeActivity.turnId || !activityTurnId || activeActivity.turnId === activityTurnId)) {
+      let label;
+      if (method === "turn/started") label = "running";
+      else if (method === "agentMessage/delta" || method === "item/agentMessage/delta") label = "reply";
+      else if (method === "item/started") {
+        if (params.item?.type === "commandExecution") label = "command";
+        else if (params.item?.type === "fileChange") label = "file_change";
+        else if (params.item?.type === "mcpToolCall") label = "tool";
+      }
+      if (label && typeof activeActivity.onActivity === "function") {
+        try { Promise.resolve(activeActivity.onActivity(label)).catch(() => {}); }
+        catch { /* Optional presentation must not disrupt the turn. */ }
+      }
+    }
+
     if (method === "agentMessage/delta" || method === "item/agentMessage/delta") {
       const active = this.activeTurns.get(params.threadId);
       if (active && (!active.turnId || !params.turnId || active.turnId === params.turnId)) {
@@ -399,7 +418,7 @@ export class CodexAppServer extends EventEmitter {
   }
 }
 
-function createDeferredTurn(threadId, onApprovalRequest) {
+function createDeferredTurn(threadId, onApprovalRequest, onActivity) {
   let resolve;
   let reject;
   const done = new Promise((res, rej) => {
@@ -412,6 +431,7 @@ function createDeferredTurn(threadId, onApprovalRequest) {
     turnId: null,
     messageDeltas: new Map(),
     onApprovalRequest,
+    onActivity,
     done,
     resolve,
     reject,
