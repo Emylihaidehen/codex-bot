@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from 'node:http';
+import { Agent, createServer, request } from 'node:http';
 import { createManagementBridge, createManagementProxy, MANAGEMENT_TOOL_NAMES } from '../plugin/server/management-bridge.mjs';
 import { createApprovalManager } from '../plugin/server/approval-manager.mjs';
 import { createRuntime } from '../plugin/server/main.mjs';
@@ -18,15 +18,44 @@ async function setup(t, handlers) {
   t.after(() => proxy.close());
   return { bridge, proxy, descriptor };
 }
-function raw({ url, token }, tool, { method = 'POST', extraHeaders = {}, body = '{}' } = {}) {
+function raw({ url, token }, tool, { method = 'POST', extraHeaders = {}, body = '{}', agent } = {}) {
   return new Promise((resolve, reject) => {
-    const req = request(new URL(`tools/${tool}`, url), { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...extraHeaders } }, response => {
+    // Node does not automatically frame a GET body. Without a byte length,
+    // those bytes can corrupt the next request on a reused keep-alive socket.
+    const req = request(new URL(`tools/${tool}`, url), { method, agent, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), ...extraHeaders } }, response => {
       let text = ''; response.setEncoding('utf8'); response.on('data', chunk => { text += chunk; });
       response.on('end', () => resolve({ status: response.statusCode, text }));
     });
     req.on('error', reject); req.end(body);
   });
 }
+
+test('raw HTTP helper frames GET and UTF-8 bodies on a reused keep-alive connection', async t => {
+  const received = [];
+  const sockets = [];
+  const server = createServer((req, response) => {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => {
+      received.push({ method: req.method, length: req.headers['content-length'], body: Buffer.concat(chunks).toString('utf8') });
+      sockets.push(req.socket);
+      response.writeHead(req.method === 'GET' ? 404 : 400, { 'Content-Type': 'application/json' });
+      response.end('{}');
+    });
+  });
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  t.after(async () => { agent.destroy(); await new Promise(resolve => server.close(resolve)); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const descriptor = { url: `http://127.0.0.1:${server.address().port}/`, token: 'test-only' };
+  const body = '["中文"]';
+  assert.equal((await raw(descriptor, 'bot_list', { method: 'GET', agent })).status, 404);
+  assert.equal((await raw(descriptor, 'bot_list', { body, agent })).status, 400);
+  assert.deepEqual(received, [
+    { method: 'GET', length: '2', body: '{}' },
+    { method: 'POST', length: String(Buffer.byteLength(body)), body },
+  ]);
+  assert.equal(sockets[0], sockets[1], 'the framing regression must exercise the same connection');
+});
 
 test('only six management tools are proxied; no state or approval runtime exists in the child', async t => {
   const { descriptor, proxy } = await setup(t);
