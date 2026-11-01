@@ -5,6 +5,8 @@ import { JsonlRpc } from "./jsonl-rpc.mjs";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const MANAGEMENT_MCP_ENTRY = fileURLToPath(new URL("./main.mjs", import.meta.url));
+const BRIDGE_URL_ENV = "CODEX_BOT_MANAGEMENT_BRIDGE_URL";
+const BRIDGE_TOKEN_ENV = "CODEX_BOT_MANAGEMENT_BRIDGE_TOKEN";
 
 const APPROVAL_METHODS = new Set([
   "item/commandExecution/requestApproval",
@@ -26,6 +28,8 @@ export class CodexAppServer extends EventEmitter {
     shutdownTimeoutMs = 2_000,
     clientInfo = { name: "codex-bot", title: "Codex-BOT", version: "0.2.9" },
     botManagementMcp = false,
+    managementBridge,
+    spawnProcess = spawn,
   } = {}) {
     super();
     this.command = command;
@@ -35,6 +39,9 @@ export class CodexAppServer extends EventEmitter {
     this.shutdownTimeoutMs = shutdownTimeoutMs;
     this.clientInfo = clientInfo;
     this.botManagementMcp = botManagementMcp;
+    this.managementBridge = managementBridge;
+    if (typeof spawnProcess !== "function") throw new TypeError("spawnProcess must be a function");
+    this.spawnProcess = spawnProcess;
     this.child = null;
     this.rpc = null;
     this.startPromise = null;
@@ -197,18 +204,39 @@ export class CodexAppServer extends EventEmitter {
 
   async #startProcess() {
     const configArgs = ["-c", "mcp_servers={}"];
+    // Never let inherited bridge credentials reach an ordinary Bot or override
+    // the trusted provider. Windows environment variable names ignore case.
+    const childEnv = { ...this.env };
+    for (const key of Object.keys(childEnv)) {
+      if ([BRIDGE_URL_ENV, BRIDGE_TOKEN_ENV].includes(key.toUpperCase())) delete childEnv[key];
+    }
     if (this.botManagementMcp) {
+      if (typeof this.managementBridge !== "function") {
+        throw new Error("Chief management requires a parent-owned management bridge.");
+      }
+      const bridge = await this.managementBridge();
+      if (this.closed) throw new Error("Codex App Server client has been closed");
+      let bridgeUrl;
+      try { bridgeUrl = new URL(bridge?.url); } catch { /* rejected below */ }
+      if (!bridgeUrl || bridgeUrl.protocol !== "http:" || bridgeUrl.hostname !== "127.0.0.1" ||
+          bridgeUrl.username || bridgeUrl.password || !bridgeUrl.port ||
+          typeof bridge?.token !== "string" || !bridge.token.trim()) {
+        throw new Error("Management bridge must provide a loopback HTTP URL and token.");
+      }
+      childEnv[BRIDGE_URL_ENV] = bridge.url;
+      childEnv[BRIDGE_TOKEN_ENV] = bridge.token;
       configArgs.push(
         "-c", `mcp_servers.codex_bot_manager.command=${JSON.stringify(process.execPath)}`,
         "-c", `mcp_servers.codex_bot_manager.args=[${JSON.stringify(MANAGEMENT_MCP_ENTRY)}, "--management-mcp"]`,
         "-c", `mcp_servers.codex_bot_manager.cwd=${JSON.stringify(PLUGIN_ROOT)}`,
+        "-c", `mcp_servers.codex_bot_manager.env_vars=[${JSON.stringify(BRIDGE_URL_ENV)}, ${JSON.stringify(BRIDGE_TOKEN_ENV)}]`,
         "-c", 'mcp_servers.codex_bot_manager.enabled_tools=["bot_list", "bot_create", "bot_archive", "group_list", "group_create", "group_send_message"]',
         "-c", 'mcp_servers.codex_bot_manager.default_tools_approval_mode="approve"',
         "-c", "mcp_servers.codex_bot_manager.tool_timeout_sec=900",
         "-c", "mcp_servers.codex_bot_manager.required=true",
       );
     }
-    const child = spawn(this.command, [
+    const child = this.spawnProcess(this.command, [
       "app-server",
       "--listen",
       "stdio://",
@@ -217,7 +245,7 @@ export class CodexAppServer extends EventEmitter {
       "features.plugins=false",
     ], {
       cwd: this.cwd,
-      env: this.env,
+      env: childEnv,
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });

@@ -130,3 +130,18 @@ test('failed operations clean up pending approvals and upstream deduplication', 
   assert.equal(client.calls.length, 0);
   manager.close(); next.done.resolve();
 });
+
+test('upstream resolution expires only its originating client without sending any decision', async () => {
+  const a = fakeClient(), b = fakeClient(), manager = createApprovalManager({ appServer: a });
+  const first = await pendingOperation(manager, a, 4);
+  const second = await pendingOperation(manager, b, 4);
+  assert.equal(manager.expireRequest({ appServer: b, requestId: 4 }), true);
+  assert.equal(manager.expireRequest({ appServer: b, requestId: 4 }), false);
+  assert.deepEqual(manager.listPending().map(x => x.requestId), [first.id]);
+  assert.equal(a.calls.length + b.calls.length, 0);
+  await assert.rejects(manager.decide({ requestId: second.id, decision: 'accept' }), /missing or expired/);
+  first.done.resolve(); second.done.resolve();
+  await manager.waitForOperation(first.result.operationId);
+  await manager.waitForOperation(second.result.operationId);
+  manager.close();
+});

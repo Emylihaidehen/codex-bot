@@ -79,11 +79,21 @@ $env:CODEX_BOT_HOME = 'D:\Codex-BOT-Data'
 使用 Node.js 内置测试运行器，不需要安装额外依赖或登录 Codex：
 
 ```powershell
-node --test tests/approval-manager.test.mjs tests/dashboard-approval.test.mjs tests/dashboard-server.test.mjs
+node --test tests/approval-manager.test.mjs tests/dashboard-approval.test.mjs tests/dashboard-server.test.mjs tests/codex-app-server.test.mjs tests/management-bridge.test.mjs
 ```
 
 这些测试使用模拟 App Server 和临时回环 HTTP 服务，不启动真实 Codex，不读取或修改 `.codex-bot` 数据，也不运行上游源码。当前覆盖跨客户端审批 ID 隔离、重复/过期决定、完整权限展示、文本安全渲染，以及 Dashboard 的令牌/来源/Host 检查。它们不是完整的真实 Codex 或浏览器端到端验收。
 
 审批列表中的 `requestId` 是 Codex-BOT 生成的不透明标识，必须原样交给 `approval_decide`；它不是 App Server 原始 JSON-RPC ID。服务重启后旧标识失效。
 
-已知待办：Chief 管理子进程触发的群聊审批尚未桥接至主面板；不要将此路径视为完整可用的审批流程。后续需要统一主进程审批归属，同时保持审批决定只由用户提交，不能向 Chief 开放审批权限或自动接受请求。
+### Chief 团队任务的审批
+
+Chief 的管理 MCP 子进程只代理六个既有管理工具；群聊任务实际由主进程运行，成员审批会出现在同一 Dashboard 的对应群聊中。打开该群聊后，由用户查看完整范围并明确批准或拒绝。Chief、普通 Bot 和管理代理均没有审批决定接口。
+
+主进程按需创建仅绑定 `127.0.0.1` 的临时管理代理端口，使用每次启动随机生成的管理专用令牌；它不是 Dashboard 令牌，不写入配置文件。该能力只传给 Chief 的 App Server 及其管理 MCP，普通 Bot 的子进程环境会清除相关变量。管理接口拒绝浏览器来源、错误 Host、未授权调用及白名单外工具。直接运行 `--management-mcp` 而没有主进程提供的配置会失败，不会创建另一个独立审批运行时。
+
+代理断连不代表任务已取消，也不会自动批准、拒绝或重新发送任务。主进程仍持有已启动任务和审批，用户可在对应群聊查看状态；结果不明确时不要直接重试，以免重复执行。主进程关闭后，审批和临时代理能力一起过期。上游通知审批已解决时，本地也会移除对应请求。
+
+安全边界：此令牌隔离不同工具用途，不防御同一操作系统用户下的恶意进程或已获本机文件/进程访问权的代码；仍须遵守 Codex 沙箱与审批策略。
+
+桥接测试包含真实本机 HTTP 代理、实际群聊服务及 Dashboard，加模拟 App Server，覆盖断连、父进程关闭、拒绝和权限隔离。真实 Windows/Codex App Server 启动、MCP 环境变量转发及浏览器交互仍需在安装环境验收。

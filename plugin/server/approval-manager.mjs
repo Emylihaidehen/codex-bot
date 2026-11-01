@@ -230,6 +230,21 @@ export function createApprovalManager({ appServer }) {
       return waitForStatus(operation);
     },
 
+    // App Server may resolve/cancel a request without a Dashboard decision.
+    // This only expires local presentation; it never sends an approval response.
+    expireRequest({ appServer: owner = appServer, requestId } = {}) {
+      const publicId = upstreamRequests.get(owner)?.get(requestKey(requestId));
+      const approval = requests.get(publicId);
+      if (!approval) return false;
+      removeApproval(approval);
+      const operation = operations.get(approval.operationId);
+      if (operation) {
+        operation.requestIds.delete(publicId);
+        signal(operation);
+      }
+      return true;
+    },
+
     listPending() {
       return [...requests.values()]
         .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
