@@ -138,6 +138,14 @@ export function createDashboardServer({ store, bots, groups, approvals } = {}) {
         json(response, 200, { approvals: approvals.listPending() });
         return;
       }
+      const groupOperationsMatch = requestUrl.pathname.match(/^\/api\/groups\/([^/]+)\/operations$/);
+      if (groupOperationsMatch && request.method === "GET") {
+        const groupId = decodeURIComponent(groupOperationsMatch[1]);
+        const state = await store.read();
+        if (!state.groups.some((group) => group.id === groupId)) throw new Error(`Unknown group: ${groupId}`);
+        json(response, 200, { operations: approvals.listGroupOperations({ groupId }) });
+        return;
+      }
       const botMatch = requestUrl.pathname.match(/^\/api\/bots\/([^/]+)\/messages$/);
       if (botMatch && request.method === "GET") {
         const result = await bots.readMessages({
@@ -181,6 +189,11 @@ export function createDashboardServer({ store, bots, groups, approvals } = {}) {
           groupId: decodeURIComponent(groupMatch[1]),
           message,
         }));
+        return;
+      }
+      const operationMatch = requestUrl.pathname.match(/^\/api\/operations\/([^/]+)$/);
+      if (operationMatch && request.method === "GET") {
+        json(response, 200, approvals.getOperation({ operationId: decodeURIComponent(operationMatch[1]) }));
         return;
       }
       if (request.method === "POST" && requestUrl.pathname === "/api/approval") {

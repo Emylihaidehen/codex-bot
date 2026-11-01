@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
+import { relative, isAbsolute, sep } from "node:path";
 import { buildDeveloperInstructions, isUnmaterializedThreadError } from "./bot-service.mjs";
 
 const MAX_REPLIES = 6;
@@ -108,6 +109,7 @@ function publicGroup(group, { includeMessages = false, limit = 30 } = {}) {
     messageCount: group.messages.length,
     lastMessage: group.messages.at(-1) ?? null,
   };
+  if (group.replyMode === "all_parallel") summary.maxConcurrency = group.maxConcurrency ?? 2;
   if (includeMessages) {
     const count = Number.isInteger(limit) ? Math.max(1, Math.min(limit, 200)) : 30;
     summary.messages = group.messages.slice(-count).map((message) => ({ ...message }));
@@ -125,10 +127,13 @@ export function createGroupService({ store, paths, appServer, approvalManager })
   }
   if (!approvalManager?.runOperation) throw new TypeError("An approval manager is required.");
 
-  async function ensureGroupThread(bot, groupId) {
+  async function ensureGroupThread(bot, groupId, signal) {
+    signal?.throwIfAborted();
     const current = (await store.read()).bots.find((candidate) => candidate.id === bot.id);
     if (!current) throw new Error(`Bot ${bot.id} is no longer active.`);
+    signal?.throwIfAborted();
     const cwd = await validWorkspace(current);
+    signal?.throwIfAborted();
     const existingId = current.groupThreadIds?.[groupId];
     if (existingId) {
       try {
@@ -138,6 +143,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
           model: current.model ?? null,
           developerInstructions: buildDeveloperInstructions(current, { managementTools: false }),
         });
+        signal?.throwIfAborted();
         return existingId;
       } catch (error) {
         if (!isUnmaterializedThreadError(error)) throw error;
@@ -149,17 +155,20 @@ export function createGroupService({ store, paths, appServer, approvalManager })
       model: current.model ?? undefined,
       developerInstructions: buildDeveloperInstructions(current, { managementTools: false }),
     });
+    signal?.throwIfAborted();
     const threadId = typeof started === "string" ? started : started?.threadId;
     if (typeof threadId !== "string" || threadId.length === 0) {
       throw new Error(`Codex did not return a group thread ID for Bot ${current.name}.`);
     }
     await store.update((draft) => {
+      signal?.throwIfAborted();
       const savedBot = draft.bots.find((candidate) => candidate.id === current.id);
       if (!savedBot) throw new Error(`Bot ${current.id} was archived while creating its group thread.`);
       savedBot.groupThreadIds ??= {};
       savedBot.groupThreadIds[groupId] = threadId;
       savedBot.updatedAt = new Date().toISOString();
     });
+    signal?.throwIfAborted();
     return threadId;
   }
 
@@ -173,7 +182,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
       return groups.map((group) => publicGroup(group, { includeMessages, limit }));
     },
 
-    async createGroup({ name, memberBotIds, adminBotIds, replyMode } = {}) {
+    async createGroup({ name, memberBotIds, adminBotIds, replyMode, maxConcurrency } = {}) {
       const normalizedName = requiredText(name, "name");
       if (normalizedName.length > 80) throw new TypeError("Group name must be 80 characters or fewer.");
       const members = cleanIds(memberBotIds, "memberBotIds");
@@ -181,8 +190,14 @@ export function createGroupService({ store, paths, appServer, approvalManager })
       if (!admins.every((id) => members.includes(id))) {
         throw new TypeError("Every adminBotId must also appear in memberBotIds.");
       }
-      if (replyMode !== "admin_priority" && replyMode !== "all_sequential") {
-        throw new TypeError("replyMode must be 'admin_priority' or 'all_sequential'.");
+      if (!["admin_priority", "all_sequential", "all_parallel"].includes(replyMode)) {
+        throw new TypeError("replyMode must be 'admin_priority', 'all_sequential', or 'all_parallel'.");
+      }
+      if (replyMode === "all_parallel") {
+        if (maxConcurrency === undefined) maxConcurrency = 2;
+        if (maxConcurrency !== 2 && maxConcurrency !== 3) throw new TypeError("maxConcurrency must be 2 or 3.");
+      } else if (maxConcurrency !== undefined) {
+        throw new TypeError("maxConcurrency is only allowed for all_parallel.");
       }
 
       const id = randomUUID();
@@ -192,6 +207,7 @@ export function createGroupService({ store, paths, appServer, approvalManager })
         memberBotIds: members,
         adminBotIds: admins,
         replyMode,
+        ...(replyMode === "all_parallel" ? { maxConcurrency } : {}),
         messages: [],
         createdAt: new Date().toISOString(),
       };
@@ -217,105 +233,162 @@ export function createGroupService({ store, paths, appServer, approvalManager })
       return approvalManager.runOperation({
         kind: "group_message",
         context: { groupId },
-        execute: async ({ onApprovalRequest }) => {
+        execute: async ({ onApprovalRequest, onProgress = () => {}, signal }) => {
+          const check = () => signal?.throwIfAborted();
+          check();
+          onProgress({ stage: "starting", currentBotId: null, runningBotIds: [], queuedBotIds: [], completedBotIds: [], failedBotIds: [], lastActivity: "starting" });
           await appServer.start();
+          check();
+          onProgress({ stage: "waiting", lastActivity: "waiting" });
           return store.withLock(`group:${groupId}`, async () => {
-            let state = await store.read();
-            let group = state.groups.find((candidate) => candidate.id === groupId);
+            check();
+            const state = await store.read();
+            check();
+            const group = state.groups.find((candidate) => candidate.id === groupId);
             if (!group) throw new Error(`Unknown group: ${groupId}`);
-            const activeBots = group.memberBotIds
-              .map((id) => state.bots.find((bot) => bot.id === id))
-              .filter(Boolean);
+            const parallel = group.replyMode === "all_parallel";
+            const concurrency = parallel ? (group.maxConcurrency ?? 2) : 1;
+            if (parallel && concurrency !== 2 && concurrency !== 3) throw new TypeError("maxConcurrency must be 2 or 3.");
+            const activeBots = group.memberBotIds.map((id) => state.bots.find((bot) => bot.id === id)).filter(Boolean);
             if (activeBots.length === 0) throw new Error("This group has no active Bots.");
             const targets = orderedTargets(group, activeBots, text);
             if (targets.length === 0) throw new Error("No active group members are available to reply.");
-
-            const userMessage = {
-              id: randomUUID(),
-              role: "user",
-              content: text,
-              createdAt: new Date().toISOString(),
+            const parallelWorkspaces = new Map();
+            if (parallel) {
+              // Existing user workspaces are never silently changed. Parallel
+              // writes require disjoint canonical directories, not just IDs.
+              for (const bot of targets) {
+                const cwd = await validWorkspace(bot);
+                check();
+                for (const prior of parallelWorkspaces.values()) {
+                  const nested = (base, candidate) => {
+                    const delta = relative(base, candidate);
+                    return delta === "" || (!isAbsolute(delta) && delta !== ".." && !delta.startsWith(`..${sep}`));
+                  };
+                  if (nested(prior, cwd) || nested(cwd, prior)) throw new Error("Parallel group members require separate, non-overlapping workspaces. Use sequential mode or configure separate workspaces.");
+                }
+                parallelWorkspaces.set(bot.id, cwd);
+              }
+            }
+            const states = targets.map(() => "queued");
+            const repliesByIndex = [], errorsByIndex = [];
+            const idsIn = (status) => targets.filter((_, index) => states[index] === status).map((bot) => bot.id);
+            const progress = (stage, lastActivity) => {
+              if (signal?.aborted) return;
+              const runningBotIds = idsIn("running");
+              onProgress({ stage, lastActivity, executionMode: group.replyMode, maxConcurrency: concurrency,
+                currentBotId: runningBotIds.length === 1 ? runningBotIds[0] : null, runningBotIds,
+                queuedBotIds: idsIn("queued"), completedBotIds: idsIn("completed"), failedBotIds: idsIn("failed") });
             };
+            progress("waiting", "waiting");
+            const userMessage = { id: randomUUID(), role: "user", content: text, createdAt: new Date().toISOString() };
+            // Parallel members all see this fixed PUBLIC round snapshot, never a
+            // sibling's early result or any private thread/memory contents.
+            let roundTranscript;
             await store.update((draft) => {
+              check();
               const savedGroup = draft.groups.find((candidate) => candidate.id === groupId);
               if (!savedGroup) throw new Error(`Unknown group: ${groupId}`);
               savedGroup.messages.push(userMessage);
+              roundTranscript = structuredClone(savedGroup.messages);
             });
+            check();
 
-            const replies = [];
-            const errors = [];
-            for (const selectedBot of targets) {
+            async function executeMember(index) {
+              check();
+              const selectedBot = targets[index];
+              states[index] = "running";
+              progress("preparing", "preparing");
               const threadLockKey = `thread:group:${selectedBot.id}:${groupId}`;
               const lifecycleLockKey = `bot:lifecycle:${selectedBot.id}`;
               try {
                 const threadId = await store.withLock(lifecycleLockKey, async () => store.withLock(threadLockKey, async () => {
-                  state = await store.read();
-                  group = state.groups.find((candidate) => candidate.id === groupId);
-                  const bot = state.bots.find((candidate) => candidate.id === selectedBot.id);
-                  if (!group || !bot) throw new Error("The group or Bot is no longer available.");
-                  return ensureGroupThread(bot, groupId);
+                  check();
+                  const latest = await store.read();
+                  check();
+                  const bot = latest.bots.find((candidate) => candidate.id === selectedBot.id);
+                  if (!latest.groups.some((candidate) => candidate.id === groupId) || !bot) throw new Error("The group or Bot is no longer available.");
+                  return ensureGroupThread(bot, groupId, signal);
                 }));
-
+                check();
                 const reply = await store.withLock(threadLockKey, async () => {
+                  check();
                   const transcriptState = await store.read();
+                  check();
                   const transcriptGroup = transcriptState.groups.find((candidate) => candidate.id === groupId);
                   const latestBot = transcriptState.bots.find((candidate) => candidate.id === selectedBot.id);
                   if (!transcriptGroup || !latestBot) throw new Error("The group or Bot is no longer active.");
-                  if (latestBot.groupThreadIds?.[groupId] !== threadId) {
-                    throw new Error("The Bot's group thread changed before the turn started.");
-                  }
+                  if (latestBot.groupThreadIds?.[groupId] !== threadId) throw new Error("The Bot's group thread changed before the turn started.");
                   const cwd = await validWorkspace(latestBot);
-                  const inputText = groupPrompt(transcriptGroup, latestBot, transcriptGroup.messages, userMessage.id);
+                  check();
+                  if (parallel && cwd !== parallelWorkspaces.get(latestBot.id)) throw new Error("Bot workspace changed after parallel workspace validation; retry only after checking the group configuration.");
+                  const inputText = groupPrompt(transcriptGroup, latestBot, parallel ? roundTranscript : transcriptGroup.messages, userMessage.id);
+                  progress("running", "running");
                   const result = await appServer.runTurn({
-                    threadId,
-                    cwd,
-                    input: [{ type: "text", text: inputText }],
-                    onApprovalRequest: (request) => onApprovalRequest({ ...request, botId: latestBot.id, groupId }),
+                    threadId, cwd, input: [{ type: "text", text: inputText }],
+                    onActivity: (lastActivity) => { if (!signal?.aborted) onProgress({ lastActivity }); },
+                    onApprovalRequest: (request) => { if (!signal?.aborted) onApprovalRequest({ ...request, botId: latestBot.id, groupId }); },
                   });
+                  check();
                   if (result.status !== "completed") {
                     const detail = typeof result.error === "string" ? result.error : result.error?.message;
                     throw new Error(detail || `Codex turn ended with status '${result.status}'.`);
                   }
-                  if (typeof result.text !== "string" || result.text.trim() === "") {
-                    throw new Error("Bot returned no text reply.");
+                  if (typeof result.text !== "string" || result.text.trim() === "") throw new Error("Bot returned no text reply.");
+                  const botReply = { id: randomUUID(), role: "bot", botId: latestBot.id, speakerName: latestBot.name, content: result.text, createdAt: new Date().toISOString() };
+                  if (!parallel) {
+                    await store.update((draft) => {
+                      check();
+                      const savedGroup = draft.groups.find((candidate) => candidate.id === groupId);
+                      if (!savedGroup) throw new Error(`Unknown group: ${groupId}`);
+                      savedGroup.messages.push(botReply);
+                    });
+                    check();
                   }
-
-                  const botReply = {
-                    id: randomUUID(),
-                    role: "bot",
-                    botId: latestBot.id,
-                    speakerName: latestBot.name,
-                    content: result.text,
-                    createdAt: new Date().toISOString(),
-                  };
-                  await store.update((draft) => {
-                    const savedGroup = draft.groups.find((candidate) => candidate.id === groupId);
-                    if (!savedGroup) throw new Error(`Unknown group: ${groupId}`);
-                    savedGroup.messages.push(botReply);
-                  });
                   return botReply;
                 });
-                replies.push(reply);
+                check();
+                repliesByIndex[index] = reply;
+                states[index] = "completed";
+                progress(idsIn("running").length ? "running" : "waiting", "member_completed");
               } catch (error) {
-                errors.push({
-                  botId: selectedBot.id,
-                  name: selectedBot.name,
-                  message: error instanceof Error ? error.message : String(error),
-                });
+                check();
+                states[index] = "failed";
+                errorsByIndex[index] = { botId: selectedBot.id, name: selectedBot.name, message: error instanceof Error ? error.message : String(error) };
+                progress(idsIn("running").length ? "running" : "waiting", "member_failed");
               }
             }
-
+            let next = 0;
+            async function worker() {
+              while (next < targets.length) {
+                check();
+                const index = next++;
+                await executeMember(index);
+              }
+            }
+            // Drain all started workers before releasing the group lock, even
+            // on cancellation. A late turn can never dispatch or persist more.
+            const outcomes = await Promise.allSettled(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
+            check();
+            const failure = outcomes.find((outcome) => outcome.status === "rejected");
+            if (failure) throw failure.reason;
+            const replies = repliesByIndex.filter(Boolean), errors = errorsByIndex.filter(Boolean);
+            if (parallel) {
+              await store.update((draft) => {
+                check();
+                const savedGroup = draft.groups.find((candidate) => candidate.id === groupId);
+                if (!savedGroup) throw new Error(`Unknown group: ${groupId}`);
+                savedGroup.messages.push(...replies);
+              });
+              check();
+            }
+            progress("finished", "finished");
             const finalState = await store.read();
-            const finalGroup = finalState.groups.find((candidate) => candidate.id === groupId);
-            return {
-              status: "completed",
-              groupId,
-              messageId: userMessage.id,
-              replies,
-              errors,
-              group: publicGroup(finalGroup),
-            };
+            check();
+            return { status: "completed", groupId, messageId: userMessage.id, replies, errors,
+              group: publicGroup(finalState.groups.find((candidate) => candidate.id === groupId)) };
           });
+
         },
       });
     },

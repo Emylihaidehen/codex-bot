@@ -176,8 +176,11 @@ function validateState(state, paths) {
     if (!group.adminBotIds.every((id) => group.memberBotIds.includes(id))) {
       throw new InvalidStateError(`Group ${group.id} has an admin who is not a member.`);
     }
-    if (!["admin_priority", "all_sequential"].includes(group.replyMode)) {
+    if (!["admin_priority", "all_sequential", "all_parallel"].includes(group.replyMode)) {
       throw new InvalidStateError(`Group ${group.id} has an unsupported reply mode.`);
+    }
+    if (group.replyMode === "all_parallel" ? ![2, 3].includes(group.maxConcurrency) : group.maxConcurrency !== undefined) {
+      throw new InvalidStateError(`Group ${group.id} has an invalid concurrency limit.`);
     }
     if (groupIds.has(group.id)) throw new InvalidStateError(`Duplicate group ID: ${group.id}.`);
     groupIds.add(group.id);
