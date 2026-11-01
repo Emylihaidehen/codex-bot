@@ -176,6 +176,22 @@
     function activeApprovals(approvals) {
       return approvals.filter((item) => state.kind === "bot" ? item.botId === state.selectedId && !item.groupId : item.groupId === state.selectedId);
     }
+    function appendApprovalDetails(card, details = {}) {
+      const fields = [
+        ["工作目录", details.cwd],
+        ["原因", details.reason],
+        ["命令", Array.isArray(details.command) ? details.command.join(" ") : details.command],
+        ["文件", Array.isArray(details.files) ? details.files.join("\n") : details.files],
+        ["请求写入目录", details.grantRoot],
+        ["请求权限（完整范围）", details.permissions === undefined ? undefined : JSON.stringify(details.permissions, null, 2)],
+      ];
+      for (const [label, value] of fields) {
+        if (value === undefined || value === null || value === "") continue;
+        const detail = document.createElement("div"); detail.className = "approval-summary";
+        detail.textContent = `${label}：\n${String(value)}`;
+        card.append(detail);
+      }
+    }
     async function refreshApprovals() {
       try {
         const result = await api("/api/approvals"); const host = $("approvalList"); host.replaceChildren();
@@ -190,10 +206,7 @@
           }
           top.append(title, actions); const summary = document.createElement("div"); summary.className = "approval-summary"; summary.textContent = item.summary || item.method;
           card.append(top, summary);
-          if (item.details?.command || item.details?.files?.length) {
-            const detail = document.createElement("div"); detail.className = "meta";
-            detail.textContent = item.details.command || item.details.files.join(", "); card.append(detail);
-          }
+          appendApprovalDetails(card, item.details);
           host.append(card);
         }
       } catch (error) { notice(error.message, true); }

@@ -76,10 +76,10 @@ function responseFor(request, decision) {
 function publicApproval(approval) {
   const params = approval.params ?? {};
   const details = {};
-  if (params.command) details.command = clipSummary(params.command);
-  if (Array.isArray(params.command) && params.command.length) details.command = clipSummary(params.command.join(" "));
+  if (params.command) details.command = params.command;
+  if (Array.isArray(params.command) && params.command.length) details.command = params.command.join(" ");
   if (params.cwd) details.cwd = params.cwd;
-  if (params.reason) details.reason = clipSummary(params.reason);
+  if (params.reason) details.reason = params.reason;
   if (params.grantRoot) details.grantRoot = params.grantRoot;
   if (params.permissions) details.permissions = params.permissions;
   if (params.fileChanges && typeof params.fileChanges === "object") details.files = Object.keys(params.fileChanges);
@@ -104,6 +104,8 @@ export function createApprovalManager({ appServer }) {
 
   const operations = new Map();
   const requests = new Map();
+  // Upstream JSON-RPC IDs are unique only within a single App Server connection.
+  const upstreamRequests = new WeakMap();
   let closed = false;
 
   function signal(operation) {
@@ -112,22 +114,42 @@ export function createApprovalManager({ appServer }) {
     previous.resolve();
   }
 
+  function removeApproval(approval) {
+    requests.delete(approval.requestId);
+    const pending = upstreamRequests.get(approval.appServer);
+    if (pending?.get(requestKey(approval.upstreamRequestId)) === approval.requestId) {
+      pending.delete(requestKey(approval.upstreamRequestId));
+    }
+  }
+
   function removeOperationApprovals(operation) {
-    for (const requestId of operation.requestIds) requests.delete(requestKey(requestId));
+    for (const requestId of operation.requestIds) {
+      const approval = requests.get(requestId);
+      if (approval) removeApproval(approval);
+    }
     operation.requestIds.clear();
   }
 
   function recordApproval(operation, request) {
-    const requestId = request.requestId ?? request.id;
-    if (requestId === undefined || requestId === null) {
+    const upstreamRequestId = request.requestId ?? request.id;
+    if (upstreamRequestId === undefined || upstreamRequestId === null) {
       throw new Error("Codex approval request did not include a request ID.");
     }
-    const key = requestKey(requestId);
-    if (requests.has(key)) return;
+    const owner = operation.context.appServer ?? appServer;
+    let pending = upstreamRequests.get(owner);
+    if (!pending) {
+      pending = new Map();
+      upstreamRequests.set(owner, pending);
+    }
+    const upstreamKey = requestKey(upstreamRequestId);
+    if (pending.has(upstreamKey)) return;
+    const requestId = randomUUID();
 
     const approval = {
-      appServer: operation.context.appServer ?? appServer,
+      appServer: owner,
       requestId,
+      upstreamRequestId,
+      deciding: false,
       operationId: operation.id,
       kind: operation.kind,
       botId: request.botId ?? operation.context.botId,
@@ -138,7 +160,8 @@ export function createApprovalManager({ appServer }) {
       summary: clipSummary(approvalSummary(request.method, request.params)),
       createdAt: new Date().toISOString(),
     };
-    requests.set(key, approval);
+    requests.set(requestId, approval);
+    pending.set(upstreamKey, requestId);
     operation.requestIds.add(requestId);
     signal(operation);
   }
@@ -152,7 +175,7 @@ export function createApprovalManager({ appServer }) {
         return { status: "completed", operationId: operation.id, result: operation.result };
       }
       for (const requestId of operation.requestIds) {
-        const approval = requests.get(requestKey(requestId));
+        const approval = requests.get(requestId);
         if (approval) {
           return {
             status: "pending",
@@ -191,12 +214,14 @@ export function createApprovalManager({ appServer }) {
           (result) => {
             operation.result = result;
             operation.done = true;
+            removeOperationApprovals(operation);
             operation.finished.resolve();
             signal(operation);
           },
           (error) => {
             operation.error = error instanceof Error ? error : new Error(String(error));
             operation.done = true;
+            removeOperationApprovals(operation);
             operation.finished.resolve();
             signal(operation);
           },
@@ -224,22 +249,28 @@ export function createApprovalManager({ appServer }) {
     },
 
     async decide({ requestId, decision } = {}) {
-      const key = requestKey(requestId);
-      const approval = requests.get(key);
+      const approval = requests.get(requestId);
       if (!approval) throw new Error(`Approval request is missing or expired: ${requestId}`);
       const operation = operations.get(approval.operationId);
       if (!operation || operation.done) {
-        requests.delete(key);
+        removeApproval(approval);
         throw new Error(`Approval request is missing or expired: ${requestId}`);
       }
 
+      if (approval.deciding) throw new Error("An approval decision is already being submitted.");
       const response = responseFor(approval, decision);
-      await approval.appServer.respondToApproval({
-        requestId: approval.requestId,
-        method: approval.method,
-        response,
-      });
-      requests.delete(key);
+      approval.deciding = true;
+      try {
+        await approval.appServer.respondToApproval({
+          requestId: approval.upstreamRequestId,
+          method: approval.method,
+          response,
+        });
+      } catch (error) {
+        approval.deciding = false;
+        throw error;
+      }
+      removeApproval(approval);
       operation.requestIds.delete(approval.requestId);
       signal(operation);
       return waitForStatus(operation);

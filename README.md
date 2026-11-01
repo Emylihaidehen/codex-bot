@@ -73,3 +73,17 @@ $env:CODEX_BOT_HOME = 'D:\Codex-BOT-Data'
 ## v0.2.0 范围
 
 当前版本不包含 Codex 原生侧栏入口、头像或主题、定时任务、浏览器分区、密钥存储、用量分析、自动记忆审阅或跨设备同步。
+
+## 隔离回归测试
+
+使用 Node.js 内置测试运行器，不需要安装额外依赖或登录 Codex：
+
+```powershell
+node --test tests/approval-manager.test.mjs tests/dashboard-approval.test.mjs tests/dashboard-server.test.mjs
+```
+
+这些测试使用模拟 App Server 和临时回环 HTTP 服务，不启动真实 Codex，不读取或修改 `.codex-bot` 数据，也不运行上游源码。当前覆盖跨客户端审批 ID 隔离、重复/过期决定、完整权限展示、文本安全渲染，以及 Dashboard 的令牌/来源/Host 检查。它们不是完整的真实 Codex 或浏览器端到端验收。
+
+审批列表中的 `requestId` 是 Codex-BOT 生成的不透明标识，必须原样交给 `approval_decide`；它不是 App Server 原始 JSON-RPC ID。服务重启后旧标识失效。
+
+已知待办：Chief 管理子进程触发的群聊审批尚未桥接至主面板；不要将此路径视为完整可用的审批流程。后续需要统一主进程审批归属，同时保持审批决定只由用户提交，不能向 Chief 开放审批权限或自动接受请求。
