@@ -1,0 +1,15 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+# Dependencies, generated output and logs
+node_modules/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+# Codex-BOT runtime data must stay local
+.codex-bot/
