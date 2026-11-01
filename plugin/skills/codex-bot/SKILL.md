@@ -49,7 +49,9 @@ description: 在 Codex 中管理长期协作 Bot、私聊、隔离群聊、显�
 1. 如果消息工具返回待决请求，先调用 `approval_list`，查看 request ID、Bot、操作类型和摘要。
 2. 将请求的实际命令、文件变更或权限范围解释给用户，并等待用户明确说“批准”或“拒绝”。
 3. 用户明确决定后，对对应 `requestId` 调用一次 `approval_decide`，`decision` 只能是 `accept` 或 `decline`。批准仅作用于当前请求，不扩大为会话或持久授权。
-4. 把 `approval_decide` 返回的最终 Bot 回复、下一条待决审批或错误如实交给用户。进程退出后的请求会过期；过期时不要重放批准。
+4. `approval_decide` 的 `status: "accepted"` 只表示本次决定已提交，并不表示任务完成；批准和拒绝都会返回这一确认。保留 `operationId`，根据 `operation.status` 区分 `running`、`pending`、`completed`、`failed`，不能把确认当成最终回复。
+5. 当前拥有完整插件工具的 Codex 会话可用 `operation_get({ operationId })` 只读查询后续状态；任务仍运行时稍后再查，不要紧密循环或重发任务。`pending` 时只展示新审批，等待用户新的明确决定；`completed` 时报告 `result`（群任务仍需检查其中的部分失败），`failed` 时报告错误。Chief 的六个管理工具不包含 `operation_get` 或审批决定权限。
+6. 完成结果在当前进程内的查询有效期为 15 分钟，最多保留 100 项（超过数量限制可提前失效）；清理在后续操作触发，不保证到期时立即从内存删除；过期或服务重启会导致查询失效，不代表可以重放任务。决定提交失败或结果未知时，只查询状态并说明不确定性，不自动重试、重复批准或改用另一种决定。
 
 ## 故障处理
 

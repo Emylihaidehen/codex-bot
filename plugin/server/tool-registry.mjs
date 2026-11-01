@@ -240,6 +240,12 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
       handler: (args) => memory.update(args),
     },
     {
+      name: "operation_get",
+      description: "只读查询 operationId 对应任务的运行、待审批或最终结果；不会重新发送任务或批准操作。完成结果查询有效期为 15 分钟，最多 100 项（超限可提前失效）；清理在后续操作触发，不保证到期立即从内存删除；服务重启后失效。",
+      inputSchema: objectSchema({ operationId: nonEmptyString }, ["operationId"]),
+      handler: (args) => approvals.getOperation(args),
+    },
+    {
       name: "approval_list",
       description: "查看当前 App Server 进程中等待用户决定的审批请求。",
       inputSchema: objectSchema(),
@@ -247,7 +253,7 @@ export function registerCodexBotTools(registry, { bots, groups, memory, approval
     },
     {
       name: "approval_decide",
-      description: "明确接受或拒绝一项待决的 Codex App Server 审批。",
+      description: "明确接受或拒绝一项待决审批；返回决定已提交，不等待整个任务完成。用 operation_get 查询后续状态，不要重复批准。",
       inputSchema: objectSchema({
         requestId: { type: ["string", "number"] },
         decision: { type: "string", enum: ["accept", "decline"] },

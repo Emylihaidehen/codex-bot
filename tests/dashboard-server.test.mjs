@@ -57,9 +57,32 @@ test('Dashboard lists full scope and routes the explicit public ID to original c
   assert.equal(calls.length, 0);
   const response = await fetch(new URL('api/approval', url), { method: 'POST', headers, body: JSON.stringify({ requestId: listed.approvals[0].requestId, decision: 'accept' }) });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).status, 'completed');
+  const acknowledgement = await response.json();
+  assert.equal(acknowledgement.status, 'accepted');
+  await manager.waitForOperation(acknowledgement.operationId);
+  const polled = await (await fetch(new URL(`api/operations/${acknowledgement.operationId}`, url), { headers })).json();
+  assert.equal(polled.status, 'completed');
+  assert.equal(polled.result, 'approved');
   assert.deepEqual(calls, [{ requestId: 42, method: 'item/permissions/requestApproval', response: { permissions, scope: 'turn' } }]);
   const stale = await fetch(new URL('api/approval', url), { method: 'POST', headers, body: JSON.stringify({ requestId: listed.approvals[0].requestId, decision: 'accept' }) });
   assert.notEqual(stale.status, 200);
   assert.equal(calls.length, 1);
+});
+
+test('operation polling is authenticated, context-specific, read-only and returns expiry', async t => {
+  const client = { respondToApproval: async () => { throw new Error('polling must not submit decisions'); } };
+  const manager = createApprovalManager({ appServer: client });
+  t.after(() => manager.close());
+  const bot = await manager.runOperation({ kind: 'bot_message', context: { botId: 'private-bot' }, execute: async () => ({ text: 'private result' }) });
+  const group = await manager.runOperation({ kind: 'group_message', context: { groupId: 'public-group' }, execute: async () => ({ replies: ['group result'] }) });
+  const { url, headers } = await fixture(t, manager);
+  assert.equal((await fetch(new URL(`api/operations/${bot.operationId}`, url))).status, 401);
+  assert.equal((await fetch(new URL(`api/operations/${bot.operationId}`, url), { headers: { ...headers, Origin: 'https://evil.example' } })).status, 403);
+  const snapshot = await (await fetch(new URL(`api/operations/${group.operationId}`, url), { headers })).json();
+  assert.equal(snapshot.groupId, 'public-group');
+  assert.equal(snapshot.botId, undefined);
+  assert.deepEqual(snapshot.result, { replies: ['group result'] });
+  assert.equal(JSON.stringify(snapshot).includes('private result'), false);
+  assert.equal((await fetch(new URL('api/operations/not-existing', url), { headers })).status, 404);
+  assert.equal((await fetch(new URL(`api/operations/${group.operationId}`, url), { method: 'POST', headers, body: '{}' })).status, 404);
 });

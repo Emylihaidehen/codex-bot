@@ -183,6 +183,11 @@ export function createDashboardServer({ store, bots, groups, approvals } = {}) {
         }));
         return;
       }
+      const operationMatch = requestUrl.pathname.match(/^\/api\/operations\/([^/]+)$/);
+      if (operationMatch && request.method === "GET") {
+        json(response, 200, approvals.getOperation({ operationId: decodeURIComponent(operationMatch[1]) }));
+        return;
+      }
       if (request.method === "POST" && requestUrl.pathname === "/api/approval") {
         const { requestId, decision } = await readJson(request);
         json(response, 200, await approvals.decide({ requestId, decision }));

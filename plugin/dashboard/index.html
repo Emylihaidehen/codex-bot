@@ -202,22 +202,46 @@
           const actions = document.createElement("div"); actions.className = "approval-actions";
           for (const [decision, label] of [["accept", "批准"], ["decline", "拒绝"]]) {
             const button = document.createElement("button"); button.type = "button"; button.textContent = label; if (decision === "accept") button.className = "accept";
-            button.addEventListener("click", () => decide(item.requestId, decision, button)); actions.append(button);
+            button.disabled = item.decisionState === "submitting" || item.decisionState === "unknown";
+            button.addEventListener("click", () => { if (!button.disabled) void decide(item.requestId, decision, button); }); actions.append(button);
           }
           top.append(title, actions); const summary = document.createElement("div"); summary.className = "approval-summary"; summary.textContent = item.summary || item.method;
           card.append(top, summary);
+          if (item.decisionState === "submitting" || item.decisionState === "unknown") {
+            const status = document.createElement("div"); status.className = "approval-summary";
+            status.textContent = item.decisionState === "unknown"
+              ? "审批提交结果未知，请查询任务状态，不要重复提交。"
+              : "审批决定正在提交，请勿重复操作。";
+            card.append(status);
+          }
           appendApprovalDetails(card, item.details);
           host.append(card);
         }
       } catch (error) { notice(error.message, true); }
     }
     async function decide(requestId, decision, button) {
+      const key = currentConversationKey();
       button.disabled = true;
       try {
         const result = await api("/api/approval", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId, decision }) });
-        if (result.status === "pending") notice("还有一项操作等待你的决定。"); else notice(decision === "accept" ? "已批准，Bot 已继续处理。" : "已拒绝，Bot 已继续处理。");
+        if (currentConversationKey() !== key) return;
+        if (result.status !== "accepted") throw new Error("尚未确认审批决定是否已提交，请刷新审批状态后再操作。");
+        const submitted = decision === "accept" ? "批准决定已提交" : "拒绝决定已提交";
+        const operation = result.operation;
+        if (operation?.status === "completed") notice(`${submitted}，本轮处理已结束。`);
+        else if (operation?.status === "failed") {
+          const detail = typeof operation.error === "string" ? operation.error : operation.error?.message;
+          notice(`${submitted}，但任务处理失败${detail ? `：${detail}` : "。"}`, true);
+        } else if (operation?.status === "pending") notice(`${submitted}，还有操作等待你的决定。`);
+        else notice(`${submitted}，任务仍在处理中，尚未完成。`);
         await refreshApprovals(); await loadMessages();
-      } catch (error) { notice(error.message, true); button.disabled = false; }
+      } catch (error) {
+        if (currentConversationKey() !== key) return;
+        notice(error.message, true);
+        // The write may have succeeded. Refresh before offering any new action;
+        // the server marks uncertain submissions and rejects duplicate decisions.
+        await refreshApprovals();
+      }
     }
     function quoteMessage(message) {
       const input = $("messageInput"); const speaker = message.role === "user" ? "你" : (message.speakerName || "Bot");

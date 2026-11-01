@@ -94,19 +94,53 @@ function publicApproval(approval) {
     summary: approval.summary,
     details,
     createdAt: approval.createdAt,
+    decisionState: approval.decisionState ?? "pending",
   };
 }
 
-export function createApprovalManager({ appServer }) {
+export function createApprovalManager({ appServer, completedRetentionMs = 15 * 60_000, maxCompletedOperations = 100, now = Date.now }) {
   if (!appServer || typeof appServer.respondToApproval !== "function") {
     throw new TypeError("An App Server client with respondToApproval() is required.");
   }
 
+  if (!Number.isFinite(completedRetentionMs) || completedRetentionMs < 0 || !Number.isInteger(maxCompletedOperations) || maxCompletedOperations < 1 || typeof now !== "function") {
+    throw new TypeError("Invalid operation retention settings.");
+  }
   const operations = new Map();
   const requests = new Map();
   // Upstream JSON-RPC IDs are unique only within a single App Server connection.
   const upstreamRequests = new WeakMap();
   let closed = false;
+
+  function pruneCompleted() {
+    const completed = [...operations.values()].filter((operation) => operation.done)
+      .sort((left, right) => left.completedAt - right.completedAt);
+    const expiry = now() - completedRetentionMs;
+    let remaining = completed.length;
+    for (const operation of completed) {
+      if (operation.completedAt <= expiry || remaining > maxCompletedOperations) {
+        operations.delete(operation.id);
+        remaining--;
+      }
+    }
+  }
+
+  function operationSnapshot(operation) {
+    const approvals = [...operation.requestIds].map((id) => requests.get(id)).filter(Boolean).map(publicApproval);
+    const snapshot = {
+      operationId: operation.id,
+      kind: operation.kind,
+      botId: operation.context.botId,
+      groupId: operation.context.groupId,
+      status: operation.done ? (operation.error ? "failed" : "completed") : approvals.length ? "pending" : "running",
+    };
+    if (approvals.length) snapshot.approvals = approvals;
+    if (operation.done) {
+      if (operation.error) snapshot.error = operation.error.message;
+      else snapshot.result = operation.result;
+    }
+    return structuredClone(snapshot);
+  }
 
   function signal(operation) {
     const previous = operation.changed;
@@ -131,6 +165,7 @@ export function createApprovalManager({ appServer }) {
   }
 
   function recordApproval(operation, request) {
+    if (closed || operation.done) return;
     const upstreamRequestId = request.requestId ?? request.id;
     if (upstreamRequestId === undefined || upstreamRequestId === null) {
       throw new Error("Codex approval request did not include a request ID.");
@@ -169,7 +204,6 @@ export function createApprovalManager({ appServer }) {
   async function waitForStatus(operation) {
     while (true) {
       if (operation.done) {
-        operations.delete(operation.id);
         removeOperationApprovals(operation);
         if (operation.error) throw operation.error;
         return { status: "completed", operationId: operation.id, result: operation.result };
@@ -195,6 +229,7 @@ export function createApprovalManager({ appServer }) {
       if (typeof kind !== "string" || !kind) throw new TypeError("kind is required");
       if (typeof execute !== "function") throw new TypeError("execute must be a function");
 
+      pruneCompleted();
       const operation = {
         id: randomUUID(),
         kind,
@@ -212,18 +247,24 @@ export function createApprovalManager({ appServer }) {
         .then(() => execute({ onApprovalRequest: (request) => recordApproval(operation, request) }))
         .then(
           (result) => {
+            if (operation.done) return;
             operation.result = result;
             operation.done = true;
+            operation.completedAt = now();
             removeOperationApprovals(operation);
             operation.finished.resolve();
             signal(operation);
+            pruneCompleted();
           },
           (error) => {
+            if (operation.done) return;
             operation.error = error instanceof Error ? error : new Error(String(error));
             operation.done = true;
+            operation.completedAt = now();
             removeOperationApprovals(operation);
             operation.finished.resolve();
             signal(operation);
+            pruneCompleted();
           },
         );
 
@@ -251,12 +292,19 @@ export function createApprovalManager({ appServer }) {
         .map(publicApproval);
     },
 
+    getOperation({ operationId } = {}) {
+      if (typeof operationId !== "string" || !operationId) throw new TypeError("operationId is required.");
+      pruneCompleted();
+      const operation = operations.get(operationId);
+      if (!operation) throw new Error(`Unknown or expired operation: ${operationId}`);
+      return operationSnapshot(operation);
+    },
+
     async waitForOperation(operationId) {
       const operation = operations.get(operationId);
       if (!operation) throw new Error(`Unknown or expired operation: ${operationId}`);
       await operation.finished.promise;
       if (operation.error) {
-        operations.delete(operation.id);
         removeOperationApprovals(operation);
         throw operation.error;
       }
@@ -272,9 +320,11 @@ export function createApprovalManager({ appServer }) {
         throw new Error(`Approval request is missing or expired: ${requestId}`);
       }
 
+      if (approval.decisionState === "unknown") throw new Error("Approval submission outcome is unknown; query the operation instead of resubmitting.");
       if (approval.deciding) throw new Error("An approval decision is already being submitted.");
       const response = responseFor(approval, decision);
       approval.deciding = true;
+      approval.decisionState = "submitting";
       try {
         await approval.appServer.respondToApproval({
           requestId: approval.upstreamRequestId,
@@ -282,25 +332,35 @@ export function createApprovalManager({ appServer }) {
           response,
         });
       } catch (error) {
-        approval.deciding = false;
-        throw error;
+        approval.decisionState = "unknown";
+        signal(operation);
+        throw new Error(`Approval submission outcome is unknown; query operation ${operation.id} instead of resubmitting.`, { cause: error });
       }
       removeApproval(approval);
       operation.requestIds.delete(approval.requestId);
       signal(operation);
-      return waitForStatus(operation);
+      return {
+        status: "accepted",
+        requestId: approval.requestId,
+        decision,
+        operationId: operation.id,
+        operation: operationSnapshot(operation),
+      };
     },
 
     close(reason = "Codex App Server stopped; pending approvals have expired.") {
       closed = true;
       for (const operation of operations.values()) {
+        if (operation.done) continue;
         operation.done = true;
+        operation.completedAt = now();
         operation.error = new Error(reason);
         operation.finished.resolve();
         signal(operation);
         removeOperationApprovals(operation);
       }
       requests.clear();
+      pruneCompleted();
     },
   });
 }

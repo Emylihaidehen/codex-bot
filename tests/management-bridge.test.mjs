@@ -66,7 +66,7 @@ test('only six management tools are proxied; no state or approval runtime exists
   assert.deepEqual(runtime.registry.listTools().map(x => x.name).sort(), [...MANAGEMENT_TOOL_NAMES].sort());
   assert.deepEqual(unpack(await runtime.registry.callTool('bot_list')), [{ id: 'chief' }]);
   assert.equal((await runtime.registry.callTool('approval_decide', {})).isError, true);
-  for (const name of ['approval_decide', 'approval_list', 'bot_send_message', 'memory_read', 'dashboard_open']) {
+  for (const name of ['approval_decide', 'approval_list', 'operation_get', 'bot_send_message', 'memory_read', 'dashboard_open']) {
     await assert.rejects(proxy.call(name), /Unknown management tool/);
     assert.equal((await raw(descriptor, name)).status, 404);
   }
@@ -99,7 +99,8 @@ test('delegated member approval remains parent-owned and only explicit parent de
   assert.equal((await raw(descriptor, 'approval_decide', { body: JSON.stringify({ requestId: pending.approvals[0].requestId, decision: 'accept' }) })).status, 404);
   assert.equal(calls.length, 0);
   const result = await approvals.decide({ requestId: pending.approvals[0].requestId, decision: 'decline' });
-  assert.equal(result.result, 'denied');
+  assert.equal(result.status, 'accepted');
+  assert.equal((await approvals.waitForOperation(result.operationId)).result, 'denied');
   assert.deepEqual(calls[0].response, { decision: 'decline' });
   assert.equal(approvals.listPending().length, 0);
 });
@@ -203,7 +204,10 @@ test('real group service approvals reach the real parent Dashboard through the m
   assert.equal(calls.length, 0);
   const decision = await fetch(new URL('api/approval', url), { method: 'POST', headers, body: JSON.stringify({ requestId: visible.approvals[0].requestId, decision: 'decline' }) });
   assert.equal(decision.status, 200);
-  const completed = await decision.json();
+  const acknowledged = await decision.json();
+  assert.equal(acknowledged.status, 'accepted');
+  await approvals.waitForOperation(acknowledged.operationId);
+  const completed = await (await fetch(new URL(`api/operations/${acknowledged.operationId}`, url), { headers })).json();
   assert.equal(completed.status, 'completed');
   assert.equal(completed.result.replies.length, 1);
   assert.deepEqual(calls, [{ requestId: 81, method: 'item/commandExecution/requestApproval', response: { decision: 'decline' } }]);
@@ -230,4 +234,24 @@ test('parent runtime respects injected isolated data paths and upstream resoluti
   assert.equal(runtime.services.approvals.listPending().length, 0);
   done.resolve();
   await runtime.services.approvals.waitForOperation(result.operationId);
+});
+
+test('operation_get is a read-only owner tool and is not installed in the management proxy', async t => {
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const home = await mkdtemp(join(tmpdir(), 'codex-bot-operation-get-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const runtime = createRuntime({ env: { CODEX_BOT_HOME: home } });
+  t.after(() => runtime.close());
+  const operation = await runtime.services.approvals.runOperation({ kind: 'test', execute: async () => ({ value: 42 }) });
+  const result = unpack(await runtime.registry.callTool('operation_get', { operationId: operation.operationId }));
+  assert.equal(result.status, 'completed');
+  assert.deepEqual(result.result, { value: 42 });
+  assert.equal((await runtime.registry.callTool('operation_get', {})).isError, true);
+  const { descriptor } = await setup(t);
+  const proxyRuntime = createRuntime({ managementOnly: true, env: { CODEX_BOT_MANAGEMENT_BRIDGE_URL: descriptor.url, CODEX_BOT_MANAGEMENT_BRIDGE_TOKEN: descriptor.token } });
+  t.after(() => proxyRuntime.close());
+  assert.equal(proxyRuntime.registry.listTools().some(tool => tool.name === 'operation_get'), false);
+  assert.equal((await proxyRuntime.registry.callTool('operation_get', { operationId: operation.operationId })).isError, true);
 });

@@ -32,7 +32,7 @@ codex plugin add codex-bot@codex-bot
 - Bot：`bot_list`、`bot_create`、`bot_update`、`bot_archive`、`bot_send_message`。
 - 群聊：`group_list`、`group_create`、`group_send_message`。
 - 记忆：`memory_read`、`memory_update`。
-- 审批：`approval_list`、`approval_decide`。
+- 审批与状态：`approval_list`、`approval_decide`、`operation_get`。
 
 例如：
 
@@ -97,3 +97,14 @@ Chief 的管理 MCP 子进程只代理六个既有管理工具；群聊任务实
 安全边界：此令牌隔离不同工具用途，不防御同一操作系统用户下的恶意进程或已获本机文件/进程访问权的代码；仍须遵守 Codex 沙箱与审批策略。
 
 桥接测试包含真实本机 HTTP 代理、实际群聊服务及 Dashboard，加模拟 App Server，覆盖断连、父进程关闭、拒绝和权限隔离。真实 Windows/Codex App Server 启动、MCP 环境变量转发及浏览器交互仍需在安装环境验收。
+
+
+### 审批确认与任务结果（API 兼容性变化）
+
+`approval_decide` 现在在向 App Server 写入本次决定后立即返回 `status: "accepted"`，附带 `requestId`、`decision`、`operationId` 和 `operation` 快照。这里的 accepted 是“提交已接受”，不是任务完成，也不是额外授权；用户选择拒绝时同样返回此确认。后续成员仍可运行或提出新的审批，必须分别等待用户决定。
+
+调用方不能继续把 `approval_decide` 的返回值当作完整团队结果。拥有完整插件工具的当前 Codex 会话可调用 `operation_get({ operationId })`；面板的同源认证 API 提供 `GET /api/operations/:operationId`。只读查询返回 `running`、`pending`（含新审批）、`completed`（含 `result`）或 `failed`（含 `error`）。完成结果在当前进程内的查询有效期为 15 分钟，最多保留 100 项（超过数量限制可提前失效）；清理在后续操作触发，不保证到期时立即从内存删除；过期、重启或未知 ID 返回错误，不会重新执行任务。查询工具未加入 Chief 的六工具管理白名单。
+
+如果提交连接出错，插件不会声称决定已提交，也不会自动重试；该审批标记为提交结果未知，防止重复发送可能已被执行的决定。应查询 operationId、等待上游状态，必要时人工检查，不能因为调用报错就重发原任务。
+
+本次没有改变 `bot_send_message`/`group_send_message` 的初始等待行为，也没有改变 `all_sequential` 的执行顺序；私聊锁仍保持到原任务真正结束。运行/排队/工具活动面板属于后续工作。
